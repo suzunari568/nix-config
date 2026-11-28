@@ -13,6 +13,7 @@
 | 流れ | [4. デプロイ](#4-デプロイの流れ) | [`design/04-deploy.d2`](design/04-deploy.d2) |
 | 流れ | [5. 監視](#5-監視の流れ) | [`design/05-monitoring.d2`](design/05-monitoring.d2) |
 | 流れ | [6. バックアップ](#6-バックアップの流れ) | [`design/06-backup.d2`](design/06-backup.d2) |
+| 1 台 | [7. ディスクの中](#7-ディスクの中) | [`design/07-disk.d2`](design/07-disk.d2) |
 
 ## 図の読み方
 
@@ -22,9 +23,12 @@
 | 青・破線 | これから（後の PR で足す）。中身は決まっている |
 | 橙・細かい破線 | これから、かつ中身がまだ決まっていない。図の中の **Q 番号** は下の「[まだ決めていないこと](#まだ決めていないこと)」の番号 |
 | 灰 | 家の外のもの・手元の端末・人 |
+| 枠なしのアイコン | 家の外のもの・手元の端末・人 |
 | 線のラベル | `ポート/プロトコル` と、何のための通信か |
+| アイコン | ソフトや機器の目印（出どころは [`design/icons/README.md`](design/icons/README.md)） |
 
 決めていないことは、図の中では推測で埋めずに「Q 番号」だけを書いています。
+図の文字は短くしてあります。ポートの細かいところやデータのパスは、下の「[ポートの表](#ポートの表)」と各図の説明を見てください。
 
 ## 1. 全体
 
@@ -45,7 +49,8 @@
   - **Caddy**：HTTPS（443/tcp）の入口。証明書は Tailscale から取る（`base.‹tailnet›.ts.net` の Let's Encrypt 証明書）。後ろに Grafana などを置く。
   - **Prometheus**（9090/tcp）と **Grafana**（3000/tcp）：監視（図 5）。
   - **バックアップの受け口**：置き場は `/srv`（btrfs の `@data`）。道具は未決（Q6）。
-- **ディスク**（PR #3 の `hosts/base/disko.nix`）：`/dev/nvme0n1` に GPT。ESP（1GiB、vfat、`/boot`）と btrfs（`compress=zstd,noatime`）。サブボリュームは `@root`（`/`）、`@home`、`@nix`、`@log`（`/var/log`）、`@data`（`/srv`）。
+- **ディスク**は図 7。バックアップの置き場は `/srv`（`@data`）です。
+- Grafana のデータは `/var/lib/grafana`、Prometheus の TSDB は `/var/lib/prometheus2`（NixOS の初期値）に置かれます。Caddy の証明書は、tailscaled のソケット（`/run/tailscale/tailscaled.sock`）から取る案です（Q5）。
 - NixOS のサービスの多くは `/var/lib/…` にデータを置くので、今のままだと `@root` に入ります。`/srv` に寄せるかは Q16。
 
 ## 3. lab の中
@@ -57,7 +62,8 @@
   - **incus**：Ubuntu の VM を作っては消す。apt と systemd の練習用。VM は KVM で動かす。ふだんは lab に ssh して `incus` コマンドを使う。
   - **k3s**：1 ノード（server と agent が同じ機械）。API は 6443/tcp。
   - **Postgres**：5432/tcp。どこで動かすかは Q12。
-- ディスクは base と同じ構成です。incus のストレージプール（btrfs）と k3s のデータの置き場は Q14・Q16。
+- ディスクは base と同じ構成です（図 7）。incus のストレージプール（btrfs）と k3s のデータ（初期値は `/var/lib/rancher/k3s`）の置き場は Q14・Q16。
+- k3s に同梱の Traefik・ServiceLB を使うかは Q13、incus の VM のネットワーク（`incusbr0` の NAT）とリモート API（8443/tcp）は Q14。
 - RAM が 8GB なので、k3s・Postgres・VM を同時に動かすと足りなくなりやすいです（Q15）。zram スワップは PR #3 で入っています。
 
 ## 4. デプロイの流れ
@@ -89,6 +95,15 @@
 - incus の Ubuntu VM は使い捨てなので、バックアップしません。
 - btrfs のスナップショットは「実験の前に戻す」ためのもので、同じディスクの中なのでディスクの故障には効きません。
 - 今のままだと、バックアップは **家の中の base 1 台・1 ディスク** にしかありません（Q8・Q9）。
+
+## 7. ディスクの中
+
+![ディスクの中](design/07-disk.svg)
+
+- base と lab で同じです（PR #3 の `hosts/<host>/disko.nix`）。`/dev/nvme0n1` を全部消して GPT にします。
+- ESP（1GiB、vfat、`/boot`）と、残り全部の btrfs（`compress=zstd,noatime`）。
+- サブボリューム：`@root`（`/`）、`@home`（`/home`）、`@nix`（`/nix`）、`@log`（`/var/log`）、`@data`（`/srv`）。
+- `/srv` は、base ではバックアップの置き場、lab では incus・k3s のデータの置き場にするつもりです（lab は Q14・Q16）。
 
 ## ポートの表
 
@@ -162,4 +177,4 @@ docs/design/render.sh png /tmp/design  # 見た目の確認用に PNG を書き�
 
 - レイアウトは `elk` です（`tala` はライセンスが要るので使いません）。
 - 色と線の種類は [`design/_style.d2`](design/_style.d2) にまとめていて、各図の先頭で読み込んでいます。
-- アイコンは使っていません（外部の URL に頼らず、文字だけで読めるようにするため）。
+- アイコンは [`design/icons/`](design/icons/) の SVG を相対パスで使っています（描き出すたびにネットから取りません）。d2 が SVG に埋め込むので、書き出した SVG はそれだけで表示できます。出どころとライセンスは [`design/icons/README.md`](design/icons/README.md)。
