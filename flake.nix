@@ -26,9 +26,9 @@
   outputs =
     { self, ... }@inputs:
     let
-      # The values for `username` and `system` supplied here are used to construct the hostname
-      # for your system, of the form `${username}-${system}`. Set these values to what you'd like
-      # the output of `scutil --get LocalHostName` to be.
+      # The darwin configuration is named after this Mac's hostname (`scutil --get LocalHostName`),
+      # so `darwin-rebuild switch --flake /etc/nix-darwin` finds it without `#<name>`.
+      hostname = "m3mba";
 
       # Your system username
       username = "shuya";
@@ -38,7 +38,7 @@
     in
     {
       # nix-darwin configuration output
-      darwinConfigurations."${username}-${system}" = inputs.nix-darwin.lib.darwinSystem {
+      darwinConfigurations.${hostname} = inputs.nix-darwin.lib.darwinSystem {
         inherit system;
         modules = [
           # Add the determinate nix-darwin module
@@ -164,7 +164,7 @@
                 echo "> Applying nix-darwin configuration..."
 
                 echo "> Running darwin-rebuild switch as root..."
-                sudo darwin-rebuild switch --flake ".#${username}-${system}"
+                sudo darwin-rebuild switch --flake ".#${hostname}"
                 echo "> darwin-rebuild switch was successful ✅"
 
                 echo "> macOS config was successfully applied 🚀"

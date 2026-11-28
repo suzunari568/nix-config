@@ -1,6 +1,6 @@
 # nix設定
 
-Apple Silicon の Mac（ユーザー `shuya`、ホスト設定 `shuya-aarch64-darwin`）を nix-darwin + home-manager + Homebrew で管理する設定です。
+Apple Silicon の Mac（ユーザー `shuya`、ホスト設定 `m3mba`（このMacのホスト名））を nix-darwin + home-manager + Homebrew で管理する設定です。
 通常は `/etc/nix-darwin` に clone して使います。
 
 ## 何をどこで管理しているか
@@ -69,13 +69,13 @@ Node.js も Volta から mise に寄せることはできますが、Volta で�
 ```sh
 cd /etc/nix-darwin
 nix flake check
-darwin-rebuild build --flake .#shuya-aarch64-darwin
+darwin-rebuild build --flake .#m3mba
 ```
 
 実際に適用する場合:
 
 ```sh
-sudo darwin-rebuild switch --flake /etc/nix-darwin#shuya-aarch64-darwin
+sudo darwin-rebuild switch --flake /etc/nix-darwin
 ```
 
 ## 初めて home-manager を適用するときの注意
