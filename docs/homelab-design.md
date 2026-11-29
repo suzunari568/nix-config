@@ -33,13 +33,13 @@
 
 ![ホームラボ全体](design/01-overview.svg)
 
-- 2 台とも USB-LAN で家のルーターにつなぎ、IP は DHCP でもらいます。Wi-Fi は使いません。
+- 2 台とも有線で家のルーターにつなぎ（lab は USB-LAN、base は内蔵の LAN ポート）、IP は DHCP でもらいます。**base だけ Wi-Fi でもつなぎます**（Q22）。有線と Wi-Fi は NetworkManager に任せ、Wi-Fi のパスワードは git に入れずに base の中に保存します。lab は有線だけです。
 - Mac・iPhone・base・lab はどれも Tailscale の tailnet に入ります。サービスを使うのは tailnet の中からだけです。名前は MagicDNS（`base` / `lab`）で引きます。
 - tailnet の端末の DNS は base の AdGuard Home にします（Tailscale の管理画面で設定）。ルーターは触らないので、base が止まっても家のネットはそのまま使えます。
 - base は外の死活監視サービス（healthchecks.io）に定期的に知らせます。知らせが止まるとメールが来ます。
 - ルーターで DHCP の予約ができるなら、2 台の IP を固定します（できなくても困りません）。
 - **インターネットには公開しません。** ルーターでポートを開けず、Tailscale Funnel も使いません。外へ向かう通信（Tailscale の管理サーバー、cache.nixos.org、apt など）だけです。
-- LAN 側の firewall で開いているのは SSH（22/tcp）と Tailscale（41641/udp）だけで、`tailscale0` からは全部通します（PR #3 の `modules/nixos/common.nix`）。
+- LAN 側（有線・Wi-Fi とも）の firewall で開いているのは SSH（22/tcp）と Tailscale（41641/udp）だけで、`tailscale0` からは全部通します（PR #3 の `modules/nixos/common.nix`）。
 
 ## 2. base の中
 
@@ -115,7 +115,7 @@
 
 | ホスト | サービス | 待つところ | 誰から | 状態 |
 | --- | --- | --- | --- | --- |
-| base・lab | sshd | 22/tcp | LAN・tailnet（restic の SFTP もここ） | 今ある |
+| base・lab | sshd | 22/tcp | LAN（base は有線・Wi-Fi）・tailnet（restic の SFTP もここ） | 今ある |
 | base・lab | tailscaled（WireGuard） | 41641/udp | LAN（ほかの Tailscale の機械） | 今ある |
 | base・lab | node exporter | 9100/tcp | tailnet だけ（base の Prometheus） | 今ある |
 | base | AdGuard Home（DNS） | 53/udp・53/tcp | tailnet の端末（Tailscale の DNS 設定で base を指す） | これから |
@@ -144,7 +144,9 @@
 | `base.‹tailnet›.ts.net` / `lab.‹tailnet›.ts.net` | MagicDNS の長い名前。Caddy の証明書もこの名前で取る | 今ある（証明書はこれから） |
 | `shuya` | 2 台共通のユーザー（wheel、sudo はパスワードなし） | 今ある |
 | `tailscale0` | Tailscale のインターフェース（firewall で全部許可） | 今ある |
-| `enx…` | USB-LAN のインターフェース（名前は MAC アドレスから） | 今ある |
+| `enx…` | lab の USB-LAN のインターフェース（名前は MAC アドレスから） | 今ある |
+| `eno1` | base の内蔵の有線 LAN（NetworkManager が DHCP） | 今ある |
+| `wlp2s0` | base の Wi-Fi（Intel、`iwlwifi`。SSID とパスワードは base の中にだけある） | 今ある |
 | `@root` `@home` `@nix` `@log` `@data` | btrfs のサブボリューム（`/`、`/home`、`/nix`、`/var/log`、`/srv`） | 今ある |
 | `incusbr0` | incus の NAT ブリッジ（初期値の名前） | これから |
 | `https://base.‹tailnet›.ts.net/` | Grafana | これから |
@@ -178,6 +180,7 @@
 | Q19 | Tailscale の ACL は最初は初期値（自分しかいない）。**Tailscale SSH は使わない** | sshd を触るのも練習 |
 | Q20 | シークレットは **sops-nix**。Grafana のパスワードを入れるときに導入 | 必要になったときに入れる |
 | Q21 | base に **Cockpit** を入れる（2026-11-30）。ポートは初期値の 9090 を **9190** にずらし、9090 は Prometheus のままにする | サーバーの中を画面で見られる。Prometheus の 9090 は Grafana の設定や資料が前提にしている決まりの番号なので、人がブラウザで開くだけの Cockpit をずらすほうが手間が少ない。9091〜9094 は Pushgateway・Alertmanager がよく使うので避けた |
+| Q22 | base は**有線に加えて Wi-Fi でもつなぐ**（2026-11-30）。NetworkManager に有線と Wi-Fi を任せ、Wi-Fi の SSID とパスワードはリポジトリに書かずに一度だけ `nmcli` でつないで base の中に保存する。Wi-Fi の省電力は切る。firewall は有線と同じ | 手軽に置き場所を選べるようにしたい。sops-nix はまだ入れていないのでパスワードを git に入れない形にした。Cockpit のネットワークの画面も使える |
 
 ## あとでやること
 

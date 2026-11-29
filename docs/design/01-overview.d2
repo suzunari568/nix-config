@@ -27,7 +27,7 @@ home: 家の LAN {
   base: "base（node1）\n壊さない土台\nDNS · HTTPS · 監視" {class: now; icon: icons/laptop.svg}
   lab: "lab（node2）\n壊していい実験機\nPostgres · incus · k3s" {class: now; icon: icons/laptop.svg}
 
-  router -> base: "USB-LAN" {class: e-now}
+  router -> base: "有線 · Wi-Fi" {class: e-now}
   router -> lab: "USB-LAN" {class: e-now}
   base <-> lab: "監視 9100/tcp\nrestic で預け合う" {class: e-plan}
 }
