@@ -3,7 +3,7 @@
 
 title: |md
   # 監視の流れ
-  base の Prometheus が両方の node exporter を tailnet 越しに読みにいく。Grafana は Caddy の後ろから見る。
+  base の Prometheus が両方の node exporter を 30 秒ごとに読み、30 日残す。base が止まったことは外の healthchecks.io が気づく。
 | {near: top-center}
 
 direction: right
@@ -15,30 +15,33 @@ base: "base（node1）" {
   class: host
   icon: icons/nixos.svg
 
-  caddy: "Caddy\n:443 · Q3" {class: tbd; icon: icons/caddy.svg}
-  grafana: "Grafana\n:3000" {class: tbd; icon: icons/grafana.svg}
-  prom: "Prometheus\n:9090 · Q10" {class: plan; icon: icons/prometheus.svg}
+  caddy: "Caddy\n:443 · :9443" {class: plan; icon: icons/caddy.svg}
+  grafana: "Grafana\nNode Exporter Full" {class: plan; icon: icons/grafana.svg}
+  prom: "Prometheus\n30 秒 · 30 日" {class: plan; icon: icons/prometheus.svg}
   node: "node exporter\n:9100" {class: now; icon: icons/prometheus.svg}
-  alert: "アラート\nQ11" {class: tbd; icon: icons/bell.svg}
+  ping: "定期的に知らせる\nsystemd timer" {class: plan; icon: icons/heartbeat.svg}
+  alert: "Alertmanager" {class: later; icon: icons/bell.svg}
 
-  caddy -> grafana: "3000/tcp" {class: e-plan}
-  grafana -> prom: "PromQL 9090/tcp" {class: e-plan}
+  caddy -> grafana: ":443 → 3000" {class: e-plan}
+  caddy -> prom: ":9443 → 9090" {class: e-plan}
+  grafana -> prom: "PromQL" {class: e-plan}
   prom -> node: "scrape 9100/tcp" {class: e-plan}
-  prom -> alert: "Q11" {class: e-tbd}
+  prom -> alert: "あとで" {class: e-later}
 }
 
 lab: "lab（node2）" {
   class: host
   icon: icons/nixos.svg
-
   node: "node exporter\n:9100" {class: now; icon: icons/prometheus.svg}
-  more: "Postgres · k3s · incus\nも読むか Q10" {class: tbd; icon: icons/postgresql.svg}
 }
 
-mac -> base.caddy: "HTTPS 443/tcp" {class: e-plan}
-iphone -> base.caddy: "HTTPS 443/tcp" {class: e-plan}
-base.prom -> lab.node: "scrape 9100/tcp\n（tailnet）" {class: e-plan}
-base.prom -> lab.more: "候補" {class: e-tbd}
+hc: "healthchecks.io\n（無料枠）" {class: thing; icon: icons/heartbeat.svg}
+mail: "メール" {class: thing; icon: icons/user.svg}
+ntfy: "ntfy → iPhone" {class: later; icon: icons/ntfy.svg}
 
-watcher: "base が落ちたら\n気づけない（Q11）" {class: note}
-watcher -> base.alert: "" {class: e-note}
+mac -> base.caddy: "HTTPS" {class: e-plan}
+iphone -> base.caddy: "HTTPS" {class: e-plan}
+base.prom -> lab.node: "scrape 9100/tcp\n（tailnet）" {class: e-plan}
+base.ping -> hc: "443/tcp" {class: e-plan}
+hc -> mail: "知らせが止まったら" {class: e-plan}
+base.alert -> ntfy: "あとで" {class: e-later}

@@ -3,47 +3,48 @@
 
 title: |md
   # バックアップの流れ
-  システムは flake から作り直せるので、守るのは**データ**だけ。置き場は base の /srv。道具・対象・頻度は未決（Q6〜Q9）。
+  システムは flake から作り直せるので、守るのは**データ**だけ。restic で、base と lab がお互いの /srv に預け合う。毎日 7 個・毎週 4 個残す。
 | {near: top-center}
 
 direction: right
 
 mac: "Mac\nnix-config" {class: thing; icon: icons/apple.svg}
-gh: "GitHub\n設定はここ" {class: thing; icon: icons/github.svg}
+gh: "GitHub\n設定・k3s のマニフェスト" {class: thing; icon: icons/github.svg}
 mac -> gh: "git push" {class: e-now}
 
 lab: "lab（node2）" {
   class: host
   icon: icons/nixos.svg
 
-  pg: "Postgres\nQ7" {class: tbd; icon: icons/postgresql.svg}
-  k3s: "k3s の状態\nQ7" {class: tbd; icon: icons/k3s.svg}
+  pg: "Postgres\n毎日 pg_dump" {class: plan; icon: icons/postgresql.svg}
+  restic: "restic" {class: plan; icon: icons/backup.svg}
+  repo: "/srv/restic\nbase の預かり分" {class: plan; icon: icons/disk.svg}
   vm: "Ubuntu VM\n使い捨て・守らない" {class: plan; icon: icons/ubuntu.svg}
+
+  pg -> restic: "" {class: e-plan}
 }
 
 base: "base（node1）" {
   class: host
   icon: icons/nixos.svg
 
-  grafana: "Grafana" {class: tbd; icon: icons/grafana.svg}
-  dns: "DNS の設定" {class: tbd; icon: icons/adguard.svg}
-  prom: "Prometheus\nTSDB · Q7" {class: tbd; icon: icons/prometheus.svg}
-  tool: "バックアップの道具\nQ6" {class: tbd; icon: icons/backup.svg}
-  srv: "/srv（@data）" {class: now; icon: icons/disk.svg}
-  snap: "スナップショット\nQ17" {class: tbd; icon: icons/disk.svg}
+  grafana: "Grafana\n/var/lib/grafana" {class: plan; icon: icons/grafana.svg}
+  restic: "restic" {class: plan; icon: icons/backup.svg}
+  repo: "/srv/restic\nlab の預かり分" {class: plan; icon: icons/disk.svg}
 
-  grafana -> tool: "" {class: e-tbd}
-  dns -> tool: "" {class: e-tbd}
-  prom -> tool: "候補" {class: e-tbd}
-  tool -> srv: "" {class: e-tbd}
-  srv -> snap: "同じディスク" {class: e-tbd}
+  grafana -> restic: "" {class: e-plan}
 }
 
-offsite: "家の外のコピー\nQ8" {class: thing; icon: icons/cloud.svg}
+lab.restic -> base.repo: "SFTP 22/tcp（tailnet）" {class: e-plan}
+base.restic -> lab.repo: "SFTP 22/tcp（tailnet）" {class: e-plan}
 
-lab.pg -> base.tool: "SSH 22/tcp" {class: e-tbd}
-lab.k3s -> base.tool: "候補" {class: e-tbd}
-base.srv -> offsite: "Q8" {class: e-tbd}
+offsite: "家の外（Cloudflare R2 など）" {class: later; icon: icons/cloud.svg}
+base.repo -> offsite: "あとで restic で" {class: e-later}
 
-risk: "今は家の中の\n1 台・1 ディスクだけ（Q8・Q9）" {class: note}
-risk -> base.srv: "" {class: e-note}
+skip: |md
+  **守らないもの**
+  - Prometheus のデータ
+  - /home
+  - AdGuard の設定（Nix に書く）
+  - k3s（マニフェストは git）
+| {class: note}

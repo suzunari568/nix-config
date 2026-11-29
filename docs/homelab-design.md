@@ -1,6 +1,7 @@
-# ホームラボの設計図（下書き）
+# ホームラボの設計図
 
-ホームラボ（`base` / `lab`）の設計図です。**下書き**なので、見てもらいながら詰めていきます。
+ホームラボ（`base` / `lab`）の設計図です。下書きで挙げた Q1〜Q20 はオーナーが決めました（2026-11-29、「[決めたこと](#決めたこと)」）。
+方針は「**最初はシンプルに動かして、練習したいところだけ凝る**」です。
 インストール手順は [homelab.md](homelab.md) にあります。
 
 図は C4 モデルの考え方で、**全体 → 1 台ずつ → 流れ** の順に細かくしています。
@@ -21,13 +22,11 @@
 | --- | --- |
 | 緑・実線 | 今あるもの（PR #3 で入るもの） |
 | 青・破線 | これから（後の PR で足す）。中身は決まっている |
-| 橙・細かい破線 | これから、かつ中身がまだ決まっていない。図の中の **Q 番号** は下の「[まだ決めていないこと](#まだ決めていないこと)」の番号 |
-| 灰 | 家の外のもの・手元の端末・人 |
+| 灰・点線 | あとでやること（「[あとでやること](#あとでやること)」） |
 | 枠なしのアイコン | 家の外のもの・手元の端末・人 |
 | 線のラベル | `ポート/プロトコル` と、何のための通信か |
 | アイコン | ソフトや機器の目印（出どころは [`design/icons/README.md`](design/icons/README.md)） |
 
-決めていないことは、図の中では推測で埋めずに「Q 番号」だけを書いています。
 図の文字は短くしてあります。ポートの細かいところやデータのパスは、下の「[ポートの表](#ポートの表)」と各図の説明を見てください。
 
 ## 1. 全体
@@ -36,6 +35,9 @@
 
 - 2 台とも USB-LAN で家のルーターにつなぎ、IP は DHCP でもらいます。Wi-Fi は使いません。
 - Mac・iPhone・base・lab はどれも Tailscale の tailnet に入ります。サービスを使うのは tailnet の中からだけです。名前は MagicDNS（`base` / `lab`）で引きます。
+- tailnet の端末の DNS は base の AdGuard Home にします（Tailscale の管理画面で設定）。ルーターは触らないので、base が止まっても家のネットはそのまま使えます。
+- base は外の死活監視サービス（healthchecks.io）に定期的に知らせます。知らせが止まるとメールが来ます。
+- ルーターで DHCP の予約ができるなら、2 台の IP を固定します（できなくても困りません）。
 - **インターネットには公開しません。** ルーターでポートを開けず、Tailscale Funnel も使いません。外へ向かう通信（Tailscale の管理サーバー、cache.nixos.org、apt など）だけです。
 - LAN 側の firewall で開いているのは SSH（22/tcp）と Tailscale（41641/udp）だけで、`tailscale0` からは全部通します（PR #3 の `modules/nixos/common.nix`）。
 
@@ -45,13 +47,13 @@
 
 - **今あるもの**：sshd、tailscaled、node exporter（9100/tcp）。
 - **これから**：
-  - **DNS フィルタ**（AdGuard Home を考えている。Blocky と比べて決める：Q1）。53/udp・53/tcp。
-  - **Caddy**：HTTPS（443/tcp）の入口。証明書は Tailscale から取る（`base.‹tailnet›.ts.net` の Let's Encrypt 証明書）。後ろに Grafana などを置く。
-  - **Prometheus**（9090/tcp）と **Grafana**（3000/tcp）：監視（図 5）。
-  - **バックアップの受け口**：置き場は `/srv`（btrfs の `@data`）。道具は未決（Q6）。
-- **ディスク**は図 7。バックアップの置き場は `/srv`（`@data`）です。
-- Grafana のデータは `/var/lib/grafana`、Prometheus の TSDB は `/var/lib/prometheus2`（NixOS の初期値）に置かれます。Caddy の証明書は、tailscaled のソケット（`/run/tailscale/tailscaled.sock`）から取る案です（Q5）。
-- NixOS のサービスの多くは `/var/lib/…` にデータを置くので、今のままだと `@root` に入ります。`/srv` に寄せるかは Q16。
+  - **AdGuard Home**（DNS、53/udp・53/tcp）。設定は Nix に書いて固定し、画面からは変えません。上流は DoH（Quad9 か Cloudflare）。画面は中では `127.0.0.1:3001`（Grafana の 3000 とずらす）。
+  - **Caddy**：HTTPS の入口。**ポートで振り分けます**：`https://base.‹tailnet›.ts.net/` → Grafana、`:8443` → AdGuard Home の画面、`:9443` → Prometheus。証明書は Caddy の Tailscale 連携で取ります（NixOS では `services.tailscale.permitCertUid` を Caddy にする設定 1 行。Tailscale の管理画面で HTTPS 証明書を有効にする）。
+  - **Prometheus**（`127.0.0.1:9090`）と **Grafana**（`127.0.0.1:3000`）：監視（図 5）。
+  - **restic の置き場**：lab のバックアップを `/srv/restic` に預かります（図 6）。
+  - **死活監視の知らせ**：systemd timer で healthchecks.io に定期的に知らせます。
+- 中のサービスは `127.0.0.1` だけで待ち、tailnet から届くのは Caddy（443・8443・9443）と DNS（53）だけにします。
+- データは NixOS の初期値の `/var/lib/…` のままです（Grafana は `/var/lib/grafana`、Prometheus は `/var/lib/prometheus2`）。ディスクは図 7。
 
 ## 3. lab の中
 
@@ -59,12 +61,13 @@
 
 - **今あるもの**：sshd、tailscaled、node exporter。base と同じ共通設定です。
 - **これから**：
-  - **incus**：Ubuntu の VM を作っては消す。apt と systemd の練習用。VM は KVM で動かす。ふだんは lab に ssh して `incus` コマンドを使う。
-  - **k3s**：1 ノード（server と agent が同じ機械）。API は 6443/tcp。
-  - **Postgres**：5432/tcp。どこで動かすかは Q12。
-- ディスクは base と同じ構成です（図 7）。incus のストレージプール（btrfs）と k3s のデータ（初期値は `/var/lib/rancher/k3s`）の置き場は Q14・Q16。
-- k3s に同梱の Traefik・ServiceLB を使うかは Q13、incus の VM のネットワーク（`incusbr0` の NAT）とリモート API（8443/tcp）は Q14。
-- RAM が 8GB なので、k3s・Postgres・VM を同時に動かすと足りなくなりやすいです（Q15）。zram スワップは PR #3 で入っています。
+  - **Postgres**：lab の NixOS に直接入れます（`127.0.0.1:5432`）。k3s の中で動かすのは、あとで練習として。毎日 `pg_dump` して restic で base に送ります。
+  - **incus**：Ubuntu の VM を作っては消す。apt と systemd の練習用。ストレージは `/srv` の下に btrfs、VM のネットワークは `incusbr0` の NAT。Web UI とリモート API は使わず、lab に ssh して `incus` コマンドで操作します。
+  - **k3s**：1 ノード。同梱の Traefik と ServiceLB は**そのまま使います**（よくある構成を練習するため）。API は 6443/tcp、Traefik は 80・443/tcp。
+  - **restic の置き場**：base のバックアップを `/srv/restic` に預かります。
+- nftables を有効にして、incus と k3s の firewall がぶつからないかを確かめます。
+- **RAM 8GB**：全部を同時には動かしません。k3s は約 1.5GB、Postgres は 1GB、VM は 1 台 2GB まで。使うときだけ起動します。zram スワップは PR #3 で入っています。
+- データは `/var/lib/…` のまま（k3s は `/var/lib/rancher/k3s`）。incus のストレージと restic の置き場だけ `/srv` です。
 
 ## 4. デプロイの流れ
 
@@ -80,21 +83,20 @@
 
 ![監視の流れ](design/05-monitoring.svg)
 
-- base の Prometheus が、base の node exporter（localhost:9100）と lab の node exporter（`lab:9100`、tailnet 越し）を読みにいきます（pull）。node exporter は firewall で開けていないので、tailnet の中からしか届きません。
-- Grafana は Prometheus をデータソースにして、Caddy の後ろから見ます（Mac・iPhone → HTTPS 443/tcp）。
-- Postgres・k3s・incus などを読むか、アラートをどこへ送るかは未決（Q10・Q11）。
-- 監視しているのが base なので、**base が止まると気づけません**（Q11）。
+- base の Prometheus が、base の node exporter（localhost:9100）と lab の node exporter（`lab:9100`、tailnet 越し）を **30 秒ごと**に読みにいき、**30 日**残します。最初に読むのは node exporter だけです。
+- Grafana には、ダッシュボード「Node Exporter Full」を Nix で入れておきます。Mac・iPhone から `https://base.‹tailnet›.ts.net/` で見ます。Prometheus の画面は `:9443`。
+- **base が止まったことに気づく仕組み**：base が healthchecks.io（無料枠）に定期的に知らせ、知らせが止まるとメールが来ます。Alertmanager と ntfy（iPhone への通知）は**あとで**。
 
 ## 6. バックアップの流れ
 
 ![バックアップの流れ](design/06-backup.svg)
 
 - 機械の設定は全部この flake（GitHub の `suzunari568/nix-config`）にあるので、作り直せます。守るのは **データ** だけです。
-- 置き場は base の `/srv`（`@data`）です。
-- 候補のデータ：lab の Postgres、k3s の状態、base の Grafana・DNS の設定・Prometheus の TSDB。どれを守るかは Q7。
-- incus の Ubuntu VM は使い捨てなので、バックアップしません。
-- btrfs のスナップショットは「実験の前に戻す」ためのもので、同じディスクの中なのでディスクの故障には効きません。
-- 今のままだと、バックアップは **家の中の base 1 台・1 ディスク** にしかありません（Q8・Q9）。
+- 道具は **restic**（暗号化される。あとで家の外にも送れる）。base と lab が、お互いの `/srv/restic` に SFTP（SSH 22/tcp、tailnet 越し）で預け合います。
+- 守るもの：lab の **Postgres**（毎日 `pg_dump` したもの）、base の **Grafana**（`/var/lib/grafana`）。
+- 残す数：**毎日 7 個＋毎週 4 個**。
+- 守らないもの：Prometheus のデータ、`/home`、AdGuard Home の設定（Nix に書くので）、k3s（マニフェストは git に置く）、incus の Ubuntu VM（使い捨て）。
+- 家の外へのコピー（Cloudflare R2 など）は**あとで**。それまでは、家の中の 2 台にだけあります。
 
 ## 7. ディスクの中
 
@@ -103,28 +105,33 @@
 - base と lab で同じです（PR #3 の `hosts/<host>/disko.nix`）。`/dev/nvme0n1` を全部消して GPT にします。
 - ESP（1GiB、vfat、`/boot`）と、残り全部の btrfs（`compress=zstd,noatime`）。
 - サブボリューム：`@root`（`/`）、`@home`（`/home`）、`@nix`（`/nix`）、`@log`（`/var/log`）、`@data`（`/srv`）。
-- `/srv` は、base ではバックアップの置き場、lab では incus・k3s のデータの置き場にするつもりです（lab は Q14・Q16）。
+- `/srv` は、base では restic の置き場（lab の預かり分）、lab では restic の置き場（base の預かり分）と incus のストレージに使います。
+- サービスのデータは NixOS の初期値の `/var/lib/…`（`@root`）のままにします。バックアップするパスは、上の図 6 のとおりはっきり書いておきます。
+- btrfs のスナップショットは**あとで**。設定は NixOS の世代で戻せます。
 
 ## ポートの表
 
-「誰から」は firewall の上で届く範囲です。`tailscale0` は全部許可なので、tailnet の中からは基本的にどのポートにも届きます。外に出したくないものは、サービス側で `127.0.0.1` に bind するかを決めます（Q3）。
+「誰から」は firewall の上で届く範囲です。`tailscale0` は全部許可なので、tailnet に出したくないサービスは `127.0.0.1` だけで待たせます。
 
-| ホスト | サービス | ポート | 誰から | 状態 |
+| ホスト | サービス | 待つところ | 誰から | 状態 |
 | --- | --- | --- | --- | --- |
-| base・lab | sshd | 22/tcp | LAN・tailnet | 今ある |
+| base・lab | sshd | 22/tcp | LAN・tailnet（restic の SFTP もここ） | 今ある |
 | base・lab | tailscaled（WireGuard） | 41641/udp | LAN（ほかの Tailscale の機械） | 今ある |
-| base・lab | node exporter | 9100/tcp | tailnet だけ | 今ある |
-| base | DNS（AdGuard Home か Blocky：Q1） | 53/udp・53/tcp | tailnet（どの端末に効かせるかは Q2） | これから |
-| base | DNS の管理画面 | 未定（AdGuard Home の初期値 3000 は Grafana と重なる：Q4） | Caddy 経由 | これから |
-| base | Caddy | 443/tcp | tailnet | これから |
-| base | Prometheus | 9090/tcp | Grafana（localhost）。外に出すかは Q3 | これから |
-| base | Grafana | 3000/tcp（初期値） | Caddy 経由 | これから |
+| base・lab | node exporter | 9100/tcp | tailnet だけ（base の Prometheus） | 今ある |
+| base | AdGuard Home（DNS） | 53/udp・53/tcp | tailnet の端末（Tailscale の DNS 設定で base を指す） | これから |
+| base | AdGuard Home の画面 | `127.0.0.1:3001` | Caddy の `:8443` 経由 | これから |
+| base | Caddy | 443/tcp・8443/tcp・9443/tcp | tailnet | これから |
+| base | Grafana | `127.0.0.1:3000` | Caddy の `:443` 経由 | これから |
+| base | Prometheus | `127.0.0.1:9090` | Grafana・Caddy の `:9443` 経由 | これから |
+| lab | Postgres | `127.0.0.1:5432` | lab の中だけ | これから |
 | lab | k3s API | 6443/tcp | tailnet（Mac の kubectl） | これから |
+| lab | Traefik（k3s の ServiceLB） | 80/tcp・443/tcp | tailnet | これから |
 | lab | kubelet | 10250/tcp | lab の中 | これから |
-| lab | Postgres | 5432/tcp | 出すかは Q12 | これから |
-| lab | incus のリモート API | 8443/tcp | 開くかは Q14 | これから |
+| lab | incus | unix ソケットだけ（リモート API なし） | lab に ssh して | これから |
 | （Tailscale） | MagicDNS | 100.100.100.100:53 | 各機械の中 | 今ある |
 | （外向き） | Tailscale の制御・DERP | 443/tcp、3478/udp（STUN） | 外へ出るだけ | 今ある |
+| （外向き） | 上流 DNS（DoH、Quad9 か Cloudflare） | 443/tcp | base から外へ | これから |
+| （外向き） | healthchecks.io への知らせ | 443/tcp | base から外へ | これから |
 | （外向き） | cache.nixos.org・apt・イメージ | 443/tcp（apt は 80/tcp も） | 外へ出るだけ | 今ある／これから |
 
 ## 名前の表
@@ -139,32 +146,55 @@
 | `enx…` | USB-LAN のインターフェース（名前は MAC アドレスから） | 今ある |
 | `@root` `@home` `@nix` `@log` `@data` | btrfs のサブボリューム（`/`、`/home`、`/nix`、`/var/log`、`/srv`） | 今ある |
 | `incusbr0` | incus の NAT ブリッジ（初期値の名前） | これから |
-| Grafana などの URL | `https://base.‹tailnet›.ts.net/…` のどこに置くか | 未決（Q3） |
+| `https://base.‹tailnet›.ts.net/` | Grafana | これから |
+| `https://base.‹tailnet›.ts.net:8443/` | AdGuard Home の画面 | これから |
+| `https://base.‹tailnet›.ts.net:9443/` | Prometheus | これから |
+| `/srv/restic` | restic の置き場（base は lab の分、lab は base の分） | これから |
 
-## まだ決めていないこと
+## 決めたこと
 
-| # | 何を決めるか | 候補・考えること |
+2026-11-29 にオーナーが決めました。
+
+| # | 決めたこと | 理由 |
 | --- | --- | --- |
-| Q1 | DNS フィルタの道具 | AdGuard Home（Web UI で設定、NixOS モジュールあり）か Blocky（設定が全部 Nix で書ける、UI なし） |
-| Q2 | DNS をどの端末に効かせるか・上流 | Tailscale 管理画面の DNS 設定で base を指す（tailnet の端末だけ）か、家のルーターの DHCP で配るか。上流はどこか（普通の 53/udp か DoH）。base が止まったときに名前が引けなくなる問題をどうするか |
-| Q3 | Grafana などの名前・URL の分け方 | Tailscale の証明書はマシン名ごと（`base.‹tailnet›.ts.net`）でサブドメインが使えない。パスで分ける（`/grafana`）か、ポートで分けるか、Tailscale の別の仕組みを使うか。Prometheus や DNS の管理画面も出すか。各サービスを `127.0.0.1` に bind するか |
-| Q4 | DNS の管理画面のポート | AdGuard Home の初期値 3000/tcp は Grafana と重なる |
-| Q5 | Caddy が Tailscale の証明書を取る方法 | Caddy の Tailscale 連携（tailscaled のソケットを読む権限を Caddy に渡す）か、`tailscale cert` を定期的に実行して渡すか。管理画面で HTTPS 証明書を有効にする必要がある。証明書の名前は Certificate Transparency のログで公開される |
-| Q6 | バックアップの道具 | restic / borg / btrbk（btrfs send）/ rsync |
-| Q7 | 何を・どのくらいの頻度で・どれだけ残すか | Postgres（pg_dump か物理バックアップか）、k3s の状態、Grafana、DNS の設定、Prometheus の TSDB を守るか。`/home` は対象か |
-| Q8 | 家の外にコピーを置くか | クラウドのストレージ・別の場所。今は同じ家の base 1 台・1 ディスクだけ |
-| Q9 | base 自身のデータの置き場 | base のデータを base の `/srv` に置いても、ディスク故障には効かない。lab にもコピーを置くか |
-| Q10 | Prometheus の設定 | scrape の間隔、保持期間（ディスクの量）、追加で読むもの（postgres_exporter、k3s、incus、Caddy）、Grafana のダッシュボード |
-| Q11 | アラート | Alertmanager を入れるか、通知先（メール・ntfy・Discord など）。base が止まったことにどう気づくか |
-| Q12 | Postgres をどこで動かすか・何に使うか | lab の NixOS に直接か、k3s の中か、incus の中か。tailnet に出すか |
-| Q13 | k3s の同梱物 | Traefik と ServiceLB を使うか止めるか。tailnet からアプリにどう入るか |
-| Q14 | incus の作り | ストレージプール（`/srv` の下に btrfs で作るか）、VM のネットワーク（`incusbr0` の NAT か LAN にブリッジか）、リモート API・Web UI を出すか。k3s と incus の firewall（nftables）やブリッジがぶつからないか |
-| Q15 | lab の RAM 8GB の分け方 | k3s・Postgres・VM の上限をどうするか、同時に動かすか |
-| Q16 | サービスのデータの置き場 | `/var/lib/…`（`@root`）のままにするか、`/srv`（`@data`）に寄せるか |
-| Q17 | btrfs のスナップショット | 道具（snapper / btrbk）・頻度・残す数。どのサブボリュームを撮るか |
-| Q18 | LAN の IP を固定するか | ルーターで DHCP の予約をするか。LAN の IP を使うのは初回インストールと、Q2 でルーターから DNS を配る場合 |
-| Q19 | Tailscale の ACL・Tailscale SSH | iPhone から何に届いてよいか。Tailscale SSH を使うか、今の sshd（鍵）のままか |
-| Q20 | シークレットの管理 | Grafana の管理者パスワードなどを sops-nix か agenix で持つか |
+| Q1 | DNS は **AdGuard Home**。設定は Nix に書いて固定し、画面からは変えない | 画面で様子を見られる。設定は Nix にあるので作り直せる |
+| Q2 | **Tailscale の管理画面で base を DNS にする**（tailnet の端末だけ）。ルーターは触らない。上流は DoH（Quad9 か Cloudflare） | base が止まっても家のネットは無事 |
+| Q3 | URL は**ポートで分ける**：Grafana は `https://base…ts.net/`、AdGuard Home は `:8443`、Prometheus は `:9443`。中のサービスは `127.0.0.1` だけで待つ | ts.net の証明書はサブドメインが使えない。ポートなら各サービスのパスの設定がいらない |
+| Q4 | AdGuard Home の画面は中では **3001 番**。外からは `:8443` | Grafana の 3000 とずらす |
+| Q5 | 証明書は **Caddy の Tailscale 連携**（NixOS で `permitCertUid` の 1 行）。管理画面で HTTPS 証明書を有効にする | 更新を自分で回さなくてよい |
+| Q6 | バックアップは **restic** | 暗号化される。あとで家の外にも送れる |
+| Q7 | 守るのは Postgres（毎日 `pg_dump`）と Grafana。**毎日 7 個＋毎週 4 個**残す。k3s（マニフェストは git）、Prometheus のデータ、`/home` は対象外 | 作り直せないデータだけに絞る |
+| Q9 | base 自身のデータは **lab の `/srv` にもコピー**（2 台で預け合う） | 同じディスクに置いても故障には効かない |
+| Q10 | Prometheus は **30 秒ごと、30 日残す**。最初は node exporter だけ。Grafana のダッシュボード「Node Exporter Full」を Nix で入れる | 小さく始める |
+| Q11 | まずは **base が healthchecks.io（無料枠）に定期的に知らせる**だけ。止まったらメールが来る | 監視している base 自身が止まっても気づける |
+| Q12 | Postgres は最初は **lab の NixOS に直接** | まず動かす。k3s の中で動かすのはあとで練習として |
+| Q13 | k3s の Traefik と ServiceLB は**そのまま使う** | よくある構成を練習できる |
+| Q14 | incus のストレージは `/srv` の下に btrfs、VM のネットワークは **`incusbr0` の NAT**、Web UI はなし（コマンドで練習）。nftables を有効にして k3s とぶつからないか確かめる | USB-LAN でブリッジを作るのは面倒 |
+| Q15 | 全部を同時には動かさない。k3s は約 1.5GB、Postgres は 1GB、VM は 1 台 2GB まで。使うときだけ起動 | RAM が 8GB しかない |
+| Q16 | データは **`/var/lib` のまま**（NixOS の初期値） | バックアップするパスをはっきり書いておけば十分 |
+| Q18 | IP は**ルーターで DHCP 予約できるならする** | できなくても tailnet の名前で困らない |
+| Q19 | Tailscale の ACL は最初は初期値（自分しかいない）。**Tailscale SSH は使わない** | sshd を触るのも練習 |
+| Q20 | シークレットは **sops-nix**。Grafana のパスワードを入れるときに導入 | 必要になったときに入れる |
+
+## あとでやること
+
+| # | やること | 今の状態 |
+| --- | --- | --- |
+| Q8 | 家の外へのコピー（restic で Cloudflare R2 など） | 最初はやらない。慣れたら。それまでは家の中の 2 台にだけある |
+| Q11 | Alertmanager＋ntfy（iPhone への通知） | まずは healthchecks.io のメールだけ |
+| Q17 | btrfs のスナップショット | やらない。設定は NixOS の世代で戻せる |
+
+## これからの PR の順番（案）
+
+1. **base の DNS＋Caddy**：AdGuard Home、Caddy（Tailscale の証明書、ポートで振り分け）。Tailscale の管理画面で HTTPS 証明書と DNS（base）を設定する。
+2. **監視**：Prometheus＋Grafana（Node Exporter Full）＋healthchecks.io への知らせ。
+3. **lab の Postgres**：NixOS に直接、毎日の `pg_dump`。
+4. **restic**：base と lab で預け合う（Postgres・Grafana）。
+5. **incus**：`/srv` の下の btrfs、`incusbr0` の NAT、nftables。
+6. **k3s**：Traefik・ServiceLB はそのまま。incus とぶつからないか確かめる。
+7. **sops-nix**：Grafana のパスワードを入れるとき。
+
+順番について気をつけること：Grafana（2）と restic（4）も秘密（管理者のパスワード、restic のパスワード）を使いますが、sops-nix は 7 で入れます。それまでは秘密を git に入れず、各機械に手で置いたファイルから読むようにします。
 
 ## 図の直し方
 

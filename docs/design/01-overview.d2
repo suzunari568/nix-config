@@ -14,7 +14,7 @@ devices: 手元の端末 {
   iphone: "iPhone" {class: thing; icon: icons/smartphone.svg}
 }
 
-tailnet: "tailnet\nMagicDNS：base / lab" {
+tailnet: "tailnet\nMagicDNS：base / lab\nDNS は base を使う" {
   class: now
   icon: icons/tailscale.svg
 }
@@ -22,20 +22,21 @@ tailnet: "tailnet\nMagicDNS：base / lab" {
 home: 家の LAN {
   class: group
 
-  router: "ルーター\nDHCP · NAT" {class: thing; icon: icons/router.svg}
+  router: "ルーター\nDHCP（できれば予約）" {class: thing; icon: icons/router.svg}
 
-  base: "base（node1）\n壊さない土台\nGX83 · 8GB" {class: now; icon: icons/laptop.svg}
-  lab: "lab（node2）\n壊していい実験機\nInspiron 7300 · 8GB" {class: now; icon: icons/laptop.svg}
+  base: "base（node1）\n壊さない土台\nDNS · HTTPS · 監視" {class: now; icon: icons/laptop.svg}
+  lab: "lab（node2）\n壊していい実験機\nPostgres · incus · k3s" {class: now; icon: icons/laptop.svg}
 
   router -> base: "USB-LAN" {class: e-now}
   router -> lab: "USB-LAN" {class: e-now}
-  base -> lab: "監視 9100/tcp\nバックアップ" {class: e-plan}
+  base <-> lab: "監視 9100/tcp\nrestic で預け合う" {class: e-plan}
 }
 
 outside: 家の外 {
   class: group
   internet: "インターネット" {class: thing; icon: icons/cloud.svg}
   ts-cp: "Tailscale の\n管理サーバー" {class: thing; icon: icons/tailscale.svg}
+  hc: "healthchecks.io\n死活監視" {class: thing; icon: icons/heartbeat.svg}
 }
 
 devices.mac <-> tailnet: "WireGuard" {class: e-ext}
@@ -44,6 +45,7 @@ tailnet <-> home.base: "41641/udp" {class: e-now}
 tailnet <-> home.lab: "41641/udp" {class: e-now}
 home.router -> outside.internet: "外向きだけ" {class: e-ext}
 tailnet -> outside.ts-cp: "443/tcp（外向き）" {class: e-ext}
+home.base -> outside.hc: "定期的に知らせる\n443/tcp" {class: e-plan}
 
 no-inbound: |md
   **公開しない**
