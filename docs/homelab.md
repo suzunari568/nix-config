@@ -16,10 +16,11 @@
 | `flake.nix` | `nixosConfigurations.base` / `.lab`。入力は `nixpkgs-nixos`（`nixos-26.05`）と `disko` |
 | `modules/nixos/common.nix` | 2 台共通：ユーザー、SSH（鍵だけ）、Tailscale、蓋を閉じても止まらない設定、firewall、node exporter、Nix の gc など |
 | `hosts/<host>/configuration.nix` | ホスト名など、ホストごとの設定 |
+| `modules/nixos/cockpit.nix` | Cockpit（管理画面）。base だけが読む |
 | `hosts/<host>/disko.nix` | ディスク構成。`/dev/nvme0n1` に GPT、ESP（1GiB）＋ btrfs |
 | `hosts/<host>/hardware-configuration.nix` | **今はプレースホルダー**。インストール時に実機から生成したものに置き換える |
 
-この PR の時点で入っているのは土台だけです。Caddy、DNS、Prometheus＋Grafana、incus、k3s などは後の PR で足します。
+入っているのは土台と、base の Cockpit（下の「Cockpit」）だけです。Caddy、DNS、Prometheus＋Grafana、incus、k3s などは後の PR で足します。
 
 ### 共通設定のポイント
 
@@ -147,6 +148,22 @@ nix run nixpkgs#nixos-rebuild -- switch \
 nix eval .#nixosConfigurations.base.config.system.build.toplevel.drvPath
 nix eval .#nixosConfigurations.lab.config.system.build.toplevel.drvPath
 ```
+
+## Cockpit（base の管理画面）
+
+base には Cockpit が入っていて、ブラウザでサーバーの中（CPU・メモリ・ディスク、サービスの状態、ログ）を見られます。
+
+- 開く URL：`https://base.‹tailnet›.ts.net:9190/`（`https://base:9190/` でも可）。tailnet の中からだけ開けます。家の LAN から IP で（`https://<LAN の IP>:9190/`）開こうとしても、firewall で止まって届きません。
+- ポートは初期値の 9090 ではなく **9190** です（9090 は Prometheus に使うため。[homelab-design.md](homelab-design.md) の Q21）。
+- 証明書は Cockpit が作った**自己署名**なので、最初にブラウザが「この接続ではプライバシーが保護されません」などと警告します。tailnet の中だけなので、そのまま進んでかまいません。
+- ログインは Linux ユーザー（`shuya`）の**パスワード**です。`shuya` には最初パスワードが無いので、一度だけ Mac から付けます。
+
+  ```sh
+  ssh -t shuya@base sudo passwd shuya
+  ```
+
+  パスワードは設定ファイルや git には書きません（`users.mutableUsers = true` なので、デプロイしても消えません）。SSH は今までどおり鍵だけで、このパスワードでは SSH に入れません。
+- 右上の「管理者アクセス」を有効にすると、サービスの再起動などもできます（wheel の sudo はパスワードなし）。ただし設定は Nix が正なので、画面で変えた設定は次のデプロイで元に戻ることがあります。**見るのが主、変えるのは Nix で**、と覚えておきます。
 
 ## nixpkgs の更新
 

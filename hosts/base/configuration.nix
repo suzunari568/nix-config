@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ./disko.nix
+    ../../modules/nixos/cockpit.nix
   ];
 
   networking.hostName = "base";

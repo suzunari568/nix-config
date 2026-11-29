@@ -19,6 +19,7 @@ Simple Icons のアイコンは **CC0 1.0** です。ただし NixOS のロゴ�
 | `caddy.svg` | Caddy | `caddy` | CC0 1.0 |
 | `adguard.svg` | AdGuard Home（DNS） | `adguard` | CC0 1.0 |
 | `prometheus.svg` | Prometheus・node exporter | `prometheus` | CC0 1.0 |
+| `cockpit.svg` | Cockpit（base の管理画面） | `cockpit` | CC0 1.0 |
 | `grafana.svg` | Grafana | `grafana` | CC0 1.0 |
 | `postgresql.svg` | Postgres | `postgresql` | CC0 1.0 |
 | `k3s.svg` | k3s | `k3s` | CC0 1.0 |
