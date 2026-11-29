@@ -25,7 +25,7 @@ in
   hardware.enableRedistributableFirmware = true;
 
   # ---- ネットワーク ----
-  # 有線（USB-LAN、インターフェース名は enx<MAC>）を DHCP で使う。Wi-Fi は設定しない。
+  # 有線を DHCP で使う。base は modules/nixos/networkmanager.nix で NetworkManager に任せ、Wi-Fi も使う。
   networking.useDHCP = lib.mkDefault true;
   networking.firewall = {
     enable = true;
