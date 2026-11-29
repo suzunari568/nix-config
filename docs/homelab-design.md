@@ -47,7 +47,7 @@
 
 - **今あるもの**：sshd、tailscaled、node exporter（9100/tcp）。
 - **これから**：
-  - **AdGuard Home**（DNS、53/udp・53/tcp）。設定は Nix に書いて固定し、画面からは変えません。上流は DoH（Quad9 か Cloudflare）。画面は中では `127.0.0.1:3001`（Grafana の 3000 とずらす）。
+  - **AdGuard Home**（DNS、53/udp・53/tcp）。設定は Nix に書いて固定し、画面からは変えません。上流は DoH の Quad9（`https://dns.quad9.net/dns-query`）。画面は中では `127.0.0.1:3001`（Grafana の 3000 とずらす）。
   - **Caddy**：HTTPS の入口。**ポートで振り分けます**：`https://base.‹tailnet›.ts.net/` → Grafana、`:8443` → AdGuard Home の画面、`:9443` → Prometheus。証明書は Caddy の Tailscale 連携で取ります（NixOS では `services.tailscale.permitCertUid` を Caddy にする設定 1 行。Tailscale の管理画面で HTTPS 証明書を有効にする）。
   - **Prometheus**（`127.0.0.1:9090`）と **Grafana**（`127.0.0.1:3000`）：監視（図 5）。
   - **restic の置き場**：lab のバックアップを `/srv/restic` に預かります（図 6）。
@@ -130,7 +130,7 @@
 | lab | incus | unix ソケットだけ（リモート API なし） | lab に ssh して | これから |
 | （Tailscale） | MagicDNS | 100.100.100.100:53 | 各機械の中 | 今ある |
 | （外向き） | Tailscale の制御・DERP | 443/tcp、3478/udp（STUN） | 外へ出るだけ | 今ある |
-| （外向き） | 上流 DNS（DoH、Quad9 か Cloudflare） | 443/tcp | base から外へ | これから |
+| （外向き） | 上流 DNS（DoH、Quad9：`dns.quad9.net`） | 443/tcp | base から外へ | これから |
 | （外向き） | healthchecks.io への知らせ | 443/tcp | base から外へ | これから |
 | （外向き） | cache.nixos.org・apt・イメージ | 443/tcp（apt は 80/tcp も） | 外へ出るだけ | 今ある／これから |
 
@@ -158,7 +158,7 @@
 | # | 決めたこと | 理由 |
 | --- | --- | --- |
 | Q1 | DNS は **AdGuard Home**。設定は Nix に書いて固定し、画面からは変えない | 画面で様子を見られる。設定は Nix にあるので作り直せる |
-| Q2 | **Tailscale の管理画面で base を DNS にする**（tailnet の端末だけ）。ルーターは触らない。上流は DoH（Quad9 か Cloudflare） | base が止まっても家のネットは無事 |
+| Q2 | **Tailscale の管理画面で base を DNS にする**（tailnet の端末だけ）。ルーターは触らない。上流は DoH の Quad9（`https://dns.quad9.net/dns-query`） | base が止まっても家のネットは無事 |
 | Q3 | URL は**ポートで分ける**：Grafana は `https://base…ts.net/`、AdGuard Home は `:8443`、Prometheus は `:9443`。中のサービスは `127.0.0.1` だけで待つ | ts.net の証明書はサブドメインが使えない。ポートなら各サービスのパスの設定がいらない |
 | Q4 | AdGuard Home の画面は中では **3001 番**。外からは `:8443` | Grafana の 3000 とずらす |
 | Q5 | 証明書は **Caddy の Tailscale 連携**（NixOS で `permitCertUid` の 1 行）。管理画面で HTTPS 証明書を有効にする | 更新を自分で回さなくてよい |
