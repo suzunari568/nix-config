@@ -4,14 +4,14 @@
 
 title: |md
   # base（node1）の中
-  DNS・HTTPS の入口・監視・バックアップの置き場。ポートは全部 tailnet の中だけ。
+  DNS・HTTPS の入口・監視・lab のバックアップの置き場。中のサービスは 127.0.0.1 だけで待ち、Caddy がポートで振り分ける。
 | {near: top-center}
 
 direction: right
 
 mac: "Mac" {class: thing; icon: icons/apple.svg}
 iphone: "iPhone" {class: thing; icon: icons/smartphone.svg}
-lab-src: "lab\nバックアップ元" {class: thing; icon: icons/laptop.svg}
+lab-src: "lab\nrestic" {class: thing; icon: icons/laptop.svg}
 
 base: "base（node1）· NixOS" {
   class: host
@@ -22,32 +22,34 @@ base: "base（node1）· NixOS" {
 
   sshd: "sshd\n:22" {class: now; icon: icons/key.svg}
   tsd: "tailscaled" {class: now; icon: icons/tailscale.svg}
-  caddy: "Caddy :443\n証明書 Q5 · URL Q3" {class: tbd; icon: icons/caddy.svg}
-  dns: "DNS :53\nAdGuard Home? Q1" {class: tbd; icon: icons/adguard.svg}
+  caddy: "Caddy\n:443 · :8443 · :9443" {class: plan; icon: icons/caddy.svg}
+  dns: "AdGuard Home\nDNS :53" {class: plan; icon: icons/adguard.svg}
 
-  grafana: "Grafana\n:3000 · Q3" {class: tbd; icon: icons/grafana.svg}
-  prom: "Prometheus\n:9090" {class: plan; icon: icons/prometheus.svg}
+  grafana: "Grafana\n127.0.0.1:3000" {class: plan; icon: icons/grafana.svg}
+  prom: "Prometheus\n127.0.0.1:9090" {class: plan; icon: icons/prometheus.svg}
   node: "node exporter\n:9100" {class: now; icon: icons/prometheus.svg}
-  backup: "バックアップ\n受け口 · Q6" {class: tbd; icon: icons/backup.svg}
-  srv: "/srv（@data）" {class: now; icon: icons/disk.svg}
+  repo: "/srv/restic\nlab の預かり分" {class: plan; icon: icons/backup.svg}
 
-  ts0 -> caddy: "443/tcp" {class: e-plan}
+  ts0 -> caddy: "443 · 8443 · 9443/tcp" {class: e-plan}
   ts0 -> dns: "53/udp·tcp" {class: e-plan}
   ts0 -> sshd: "22/tcp" {class: e-now}
   lan -> sshd: "22/tcp" {class: e-now}
-  tsd -> caddy: "TLS 証明書" {class: e-tbd}
-  caddy -> grafana: "3000/tcp" {class: e-plan}
-  grafana -> prom: "9090/tcp" {class: e-plan}
-  prom -> node: "9100/tcp" {class: e-plan}
-  sshd -> backup: "" {class: e-tbd}
-  backup -> srv: "" {class: e-tbd}
+  tsd -> caddy: "TLS 証明書" {class: e-plan}
+  caddy -> grafana: ":443 →" {class: e-plan}
+  caddy -> dns: ":8443 → 画面 3001" {class: e-plan}
+  caddy -> prom: ":9443 →" {class: e-plan}
+  grafana -> prom: "PromQL" {class: e-plan}
+  prom -> node: "scrape 30 秒" {class: e-plan}
+  sshd -> repo: "SFTP" {class: e-plan}
 }
 
 lab-dst: "lab\nnode exporter" {class: thing; icon: icons/laptop.svg}
-upstream: "上流 DNS\nQ2" {class: thing; icon: icons/globe.svg}
+upstream: "上流 DNS（DoH）\nQuad9 か Cloudflare" {class: thing; icon: icons/globe.svg}
+hc: "healthchecks.io" {class: thing; icon: icons/heartbeat.svg}
 
 mac -> base.ts0: "SSH · HTTPS" {class: e-now}
 iphone -> base.ts0: "HTTPS · DNS" {class: e-plan}
-lab-src -> base.ts0: "SSH 22/tcp" {class: e-tbd}
+lab-src -> base.ts0: "restic（SFTP 22/tcp）" {class: e-plan}
 base.prom -> lab-dst: "scrape 9100/tcp" {class: e-plan}
-base.dns -> upstream: "Q2" {class: e-tbd}
+base.dns -> upstream: "DoH 443/tcp" {class: e-plan}
+base -> hc: "定期的に知らせる\n443/tcp（systemd timer）" {class: e-plan}

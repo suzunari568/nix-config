@@ -3,7 +3,7 @@
 
 title: |md
   # ディスクの中（base・lab 共通）
-  NVMe 512GB を全部使う。btrfs のサブボリュームに分けて、zstd で圧縮する。
+  NVMe 512GB を全部使う。btrfs のサブボリュームに分けて、zstd で圧縮する。サービスのデータは /var/lib のまま。
 | {near: top-center}
 
 direction: right
@@ -15,7 +15,7 @@ esp: "ESP 1GiB（vfat）\n/boot" {class: now}
 btrfs: "btrfs（compress=zstd, noatime）" {
   class: now
 
-  root: "@root → /\n/var/lib もここ" {class: now}
+  root: "@root → /\nサービスのデータ（/var/lib）" {class: now}
   home: "@home → /home" {class: now}
   nix: "@nix → /nix" {class: now}
   log: "@log → /var/log" {class: now}
@@ -25,9 +25,10 @@ btrfs: "btrfs（compress=zstd, noatime）" {
 nvme -> esp: "" {class: e-now}
 nvme -> btrfs: "" {class: e-now}
 
-base-use: "base：バックアップの置き場" {class: thing; icon: icons/backup.svg}
-lab-use: "lab：incus · k3s のデータ\n（Q14・Q16）" {class: thing; icon: icons/incus.svg}
+base-use: "base：/srv/restic\n（lab の預かり分）" {class: thing; icon: icons/backup.svg}
+lab-use: "lab：/srv/restic（base の預かり分）\n/srv/incus（ストレージプール）" {class: thing; icon: icons/incus.svg}
 btrfs.data -> base-use: "" {class: e-plan}
-btrfs.data -> lab-use: "" {class: e-tbd}
+btrfs.data -> lab-use: "" {class: e-plan}
 
-snap: "スナップショットの道具は Q17" {class: note}
+snap: "btrfs スナップショット" {class: later; icon: icons/disk.svg}
+btrfs -> snap: "あとで" {class: e-later}

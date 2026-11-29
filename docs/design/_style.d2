@@ -1,7 +1,7 @@
 # 全部の図で使う見た目の定義。各図の先頭で `...@_style` として読み込む。
 #   now  = 今あるもの（PR #3）：緑・実線
 #   plan = これから：青・破線
-#   tbd  = これから、かつ中身が未決（docs/homelab-design.md の Q 番号を付ける）：橙・細かい破線
+#   later = あとでやること（今の計画の外。docs/homelab-design.md の「あとでやること」）：灰・点線
 #   ext  = 家の外・人・端末：灰（多くは枠なしのアイコンだけ）
 # アイコンは icons/ にある SVG（出どころは icons/README.md）。
 classes: {
@@ -19,9 +19,9 @@ classes: {
     shape: rectangle
     style: {fill: "#E3F2FD"; stroke: "#1565C0"; stroke-width: 2; stroke-dash: 5; border-radius: 6; font-size: 16}
   }
-  tbd: {
+  later: {
     shape: rectangle
-    style: {fill: "#FFF3E0"; stroke: "#E65100"; stroke-width: 2; stroke-dash: 2; border-radius: 6; font-size: 16}
+    style: {fill: "#FFFFFF"; stroke: "#9E9E9E"; stroke-width: 2; stroke-dash: 2; border-radius: 6; font-size: 16; font-color: "#616161"; opacity: 0.85}
   }
   ext: {
     shape: rectangle
@@ -42,8 +42,8 @@ classes: {
   e-plan: {
     style: {stroke: "#1565C0"; stroke-width: 2; stroke-dash: 5; font-size: 13; font-color: "#0D47A1"}
   }
-  e-tbd: {
-    style: {stroke: "#E65100"; stroke-width: 2; stroke-dash: 2; font-size: 13; font-color: "#BF360C"}
+  e-later: {
+    style: {stroke: "#9E9E9E"; stroke-width: 2; stroke-dash: 2; font-size: 13; font-color: "#616161"}
   }
   e-ext: {
     style: {stroke: "#757575"; stroke-width: 1; stroke-dash: 3; font-size: 13; font-color: "#424242"}
@@ -57,7 +57,7 @@ vars: {
   d2-legend: {
     l-now: "今あるもの（PR #3）" {shape: rectangle; style: {fill: "#E8F5E9"; stroke: "#2E7D32"; stroke-width: 2}}
     l-plan: "これから（後の PR）" {shape: rectangle; style: {fill: "#E3F2FD"; stroke: "#1565C0"; stroke-width: 2; stroke-dash: 5}}
-    l-tbd: "これから・中身が未決（Q 番号 → docs）" {shape: rectangle; style: {fill: "#FFF3E0"; stroke: "#E65100"; stroke-width: 2; stroke-dash: 2}}
+    l-later: "あとでやること" {shape: rectangle; style: {fill: "#FFFFFF"; stroke: "#9E9E9E"; stroke-width: 2; stroke-dash: 2}}
     l-ext: "家の外・端末・人" {shape: rectangle; style: {fill: "#F5F5F5"; stroke: "#757575"}}
     l-now -> l-plan: "線の色と破線も同じ意味" {style: {stroke: "#1565C0"; stroke-dash: 5}}
   }

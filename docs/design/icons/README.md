@@ -26,6 +26,7 @@ Simple Icons のアイコンは **CC0 1.0** です。ただし NixOS のロゴ�
 | `incus.svg` | incus（Linux Containers のロゴ） | `linuxcontainers` | CC0 1.0 |
 | `apple.svg` | Mac | `apple` | CC0 1.0 |
 | `github.svg` | GitHub | `github` | CC0 1.0 |
+| `ntfy.svg` | ntfy（あとで） | `ntfy` | CC0 1.0 |
 
 ## 汎用のアイコン：Lucide 1.80.0
 
@@ -44,6 +45,7 @@ Simple Icons のアイコンは **CC0 1.0** です。ただし NixOS のロゴ�
 | `bell.svg` | アラート | `bell` |
 | `user.svg` | オーナー | `user` |
 | `globe.svg` | 上流 DNS | `globe` |
+| `heartbeat.svg` | healthchecks.io・死活監視の知らせ | `heart-pulse` |
 
 ## アイコンを足すとき
 
