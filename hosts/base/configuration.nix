@@ -5,6 +5,7 @@
     ./hardware-configuration.nix
     ./disko.nix
     ../../modules/nixos/cockpit.nix
+    ../../modules/nixos/networkmanager.nix
   ];
 
   networking.hostName = "base";
