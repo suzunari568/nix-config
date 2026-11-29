@@ -152,6 +152,16 @@
         email = "76416677+suzunari568@users.noreply.github.com";
       };
       credential.helper = "osxkeychain";
+      # GitHub: get the token from `gh` (already signed in) instead of the
+      # keychain, so a new git in the Nix store never triggers a keychain prompt.
+      credential."https://github.com".helper = [
+        ""
+        "!${pkgs.gh}/bin/gh auth git-credential"
+      ];
+      credential."https://gist.github.com".helper = [
+        ""
+        "!${pkgs.gh}/bin/gh auth git-credential"
+      ];
       ghq.root = "${config.home.homeDirectory}/src";
     };
   };
