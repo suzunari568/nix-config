@@ -66,6 +66,7 @@
       "scroll-reverser"
       "spotify"
       "tableplus"
+      "tailscale-app" # Tailscale menu bar app (VPN to the homelab; MagicDNS)
       "visual-studio-code"
       "wezterm"
     ];
