@@ -45,14 +45,14 @@
 
 ![base の中](design/02-base.svg)
 
-- **今あるもの**：sshd、tailscaled、node exporter（9100/tcp）。
+- **今あるもの**：sshd、tailscaled、node exporter（9100/tcp）、**Cockpit**（9190/tcp、サーバーの中を見る管理画面。ログ・サービス・CPU やメモリ・ディスクをブラウザで見る）。
 - **これから**：
   - **AdGuard Home**（DNS、53/udp・53/tcp）。設定は Nix に書いて固定し、画面からは変えません。上流は DoH の Quad9（`https://dns.quad9.net/dns-query`）。画面は中では `127.0.0.1:3001`（Grafana の 3000 とずらす）。
   - **Caddy**：HTTPS の入口。**ポートで振り分けます**：`https://base.‹tailnet›.ts.net/` → Grafana、`:8443` → AdGuard Home の画面、`:9443` → Prometheus。証明書は Caddy の Tailscale 連携で取ります（NixOS では `services.tailscale.permitCertUid` を Caddy にする設定 1 行。Tailscale の管理画面で HTTPS 証明書を有効にする）。
   - **Prometheus**（`127.0.0.1:9090`）と **Grafana**（`127.0.0.1:3000`）：監視（図 5）。
   - **restic の置き場**：lab のバックアップを `/srv/restic` に預かります（図 6）。
   - **死活監視の知らせ**：systemd timer で healthchecks.io に定期的に知らせます。
-- 中のサービスは `127.0.0.1` だけで待ち、tailnet から届くのは Caddy（443・8443・9443）と DNS（53）だけにします。
+- 中のサービスは `127.0.0.1` だけで待ち、tailnet から届くのは Caddy（443・8443・9443）と DNS（53）だけにします。例外は Cockpit（9190）と node exporter（9100）で、全部のインターフェースで待ちますが、LAN 側は firewall で止まるので届くのは tailnet からだけです。Cockpit は自分で HTTPS をします（証明書は自己署名）。
 - データは NixOS の初期値の `/var/lib/…` のままです（Grafana は `/var/lib/grafana`、Prometheus は `/var/lib/prometheus2`）。ディスクは図 7。
 
 ## 3. lab の中
@@ -123,6 +123,7 @@
 | base | Caddy | 443/tcp・8443/tcp・9443/tcp | tailnet | これから |
 | base | Grafana | `127.0.0.1:3000` | Caddy の `:443` 経由 | これから |
 | base | Prometheus | `127.0.0.1:9090` | Grafana・Caddy の `:9443` 経由 | これから |
+| base | Cockpit（管理画面） | 9190/tcp（HTTPS、自己署名） | tailnet だけ | 今ある |
 | lab | Postgres | `127.0.0.1:5432` | lab の中だけ | これから |
 | lab | k3s API | 6443/tcp | tailnet（Mac の kubectl） | これから |
 | lab | Traefik（k3s の ServiceLB） | 80/tcp・443/tcp | tailnet | これから |
@@ -149,6 +150,7 @@
 | `https://base.‹tailnet›.ts.net/` | Grafana | これから |
 | `https://base.‹tailnet›.ts.net:8443/` | AdGuard Home の画面 | これから |
 | `https://base.‹tailnet›.ts.net:9443/` | Prometheus | これから |
+| `https://base.‹tailnet›.ts.net:9190/` | Cockpit（`https://base:9190/` でも開ける） | 今ある |
 | `/srv/restic` | restic の置き場（base は lab の分、lab は base の分） | これから |
 
 ## 決めたこと
@@ -175,6 +177,7 @@
 | Q18 | IP は**ルーターで DHCP 予約できるならする** | できなくても tailnet の名前で困らない |
 | Q19 | Tailscale の ACL は最初は初期値（自分しかいない）。**Tailscale SSH は使わない** | sshd を触るのも練習 |
 | Q20 | シークレットは **sops-nix**。Grafana のパスワードを入れるときに導入 | 必要になったときに入れる |
+| Q21 | base に **Cockpit** を入れる（2026-11-30）。ポートは初期値の 9090 を **9190** にずらし、9090 は Prometheus のままにする | サーバーの中を画面で見られる。Prometheus の 9090 は Grafana の設定や資料が前提にしている決まりの番号なので、人がブラウザで開くだけの Cockpit をずらすほうが手間が少ない。9091〜9094 は Pushgateway・Alertmanager がよく使うので避けた |
 
 ## あとでやること
 

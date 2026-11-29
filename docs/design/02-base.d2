@@ -4,7 +4,7 @@
 
 title: |md
   # base（node1）の中
-  DNS・HTTPS の入口・監視・lab のバックアップの置き場。中のサービスは 127.0.0.1 だけで待ち、Caddy がポートで振り分ける。
+  DNS・HTTPS の入口・監視・lab のバックアップの置き場。中のサービスは 127.0.0.1 だけで待ち、Caddy がポートで振り分ける。管理画面の Cockpit だけは自分で :9190 を待つ。
 | {near: top-center}
 
 direction: right
@@ -28,11 +28,13 @@ base: "base（node1）· NixOS" {
   grafana: "Grafana\n127.0.0.1:3000" {class: plan; icon: icons/grafana.svg}
   prom: "Prometheus\n127.0.0.1:9090" {class: plan; icon: icons/prometheus.svg}
   node: "node exporter\n:9100" {class: now; icon: icons/prometheus.svg}
+  cockpit: "Cockpit\n管理画面 :9190" {class: now; icon: icons/cockpit.svg}
   repo: "/srv/restic\nlab の預かり分" {class: plan; icon: icons/backup.svg}
 
   ts0 -> caddy: "443 · 8443 · 9443/tcp" {class: e-plan}
   ts0 -> dns: "53/udp·tcp" {class: e-plan}
   ts0 -> sshd: "22/tcp" {class: e-now}
+  ts0 -> cockpit: "9190/tcp（HTTPS）" {class: e-now}
   lan -> sshd: "22/tcp" {class: e-now}
   tsd -> caddy: "TLS 証明書" {class: e-plan}
   caddy -> grafana: ":443 →" {class: e-plan}
