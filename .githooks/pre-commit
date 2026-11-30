@@ -1,0 +1,21 @@
+#!/bin/sh
+# ステージした変更に秘密情報（パスワード、トークン、鍵など）が含まれていないかを gitleaks で調べる。
+# 有効にする: git config core.hooksPath .githooks
+# 誤検知は .gitleaks.toml の allowlist に理由を書いて足す。
+set -eu
+
+if command -v gitleaks >/dev/null 2>&1; then
+  set -- gitleaks
+elif command -v nix >/dev/null 2>&1; then
+  set -- nix run nixpkgs#gitleaks --
+else
+  echo "pre-commit: gitleaks も nix も見つからないため、秘密情報のチェックができません。" >&2
+  exit 1
+fi
+
+if ! "$@" git --staged --redact --no-banner --verbose .; then
+  echo "" >&2
+  echo "pre-commit: gitleaks が秘密情報らしきものを見つけたため、コミットを止めました。" >&2
+  echo "誤検知なら .gitleaks.toml の allowlist に理由付きで足してください。" >&2
+  exit 1
+fi
