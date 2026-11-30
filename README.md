@@ -24,6 +24,22 @@ modules/
 docs/                     手順書・設計メモ
 ```
 
+## 秘密情報の扱い
+
+このリポジトリは公開しています。パスワード、トークン、秘密鍵などの秘密情報はリポジトリに書かないでください。設定に秘密情報が必要になったら、sops-nix で暗号化して置く予定です（未導入）。
+
+秘密情報が紛れ込んでいないかを [gitleaks](https://github.com/gitleaks/gitleaks) で調べています。
+
+- CI：push と PR のたびに `.github/workflows/gitleaks.yml` が履歴全体をスキャンします。
+- コミット前：`.githooks/pre-commit` がステージした変更をスキャンし、見つかればコミットを止めます。clone したら一度だけ次を実行して有効にしてください。gitleaks が入っていなくても `nix run nixpkgs#gitleaks` で動きます。
+
+  ```sh
+  git config core.hooksPath .githooks
+  ```
+
+- 手元で履歴全体を調べる：`nix run nixpkgs#gitleaks -- git --redact -v .`
+- 誤検知は `.gitleaks.toml` の allowlist に、理由をコメントで書いて最小限だけ足します。
+
 ## 何をどこで管理しているか
 
 | 対象 | 管理先 | ファイル |

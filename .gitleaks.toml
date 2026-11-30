@@ -1,0 +1,9 @@
+# gitleaks の設定。組み込みのルールをそのまま使う。
+# 誤検知を許すときは、理由をコメントに書いて最小限だけ allowlist に足す。
+# 例:
+# [[allowlists]]
+# description = "（理由）"
+# paths = ['''^path/to/file$''']
+
+[extend]
+useDefault = true
