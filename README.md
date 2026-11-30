@@ -5,21 +5,40 @@ Apple Silicon の Mac（ユーザー `shuya`、ホスト設定 `m3mba`（このM
 
 ホームラボの NixOS マシン（`base`、`lab`）も同じ flake で管理しています。手順は [docs/homelab.md](docs/homelab.md) を見てください。
 
+## ファイルの配置
+
+```text
+flake.nix                 入口。どのマシンがどのファイルを読むかを書く
+hosts/
+  m3mba/                  Mac（nix-darwin）
+    configuration.nix     このMac固有の設定。homebrew.nix と home-manager を読み込む
+    home.nix              home-manager の設定（ユーザー shuya）
+    homebrew.nix          Homebrew の設定
+  base/                   NixOS：node1（壊さない土台）
+  lab/                    NixOS：node2（壊していい実験機）
+modules/
+  darwin/                 Mac 共通のモジュール
+    base.nix              darwinModules.base
+    determinate-nix.nix   darwinModules.determinateNixConfig
+  nixos/                  NixOS 共通のモジュール
+docs/                     手順書・設計メモ
+```
+
 ## 何をどこで管理しているか
 
 | 対象 | 管理先 | ファイル |
 | --- | --- | --- |
-| macOS の設定（Dock、Finder、スクリーンショット） | nix-darwin | `flake.nix`（`darwinModules.base`） |
-| Nix 本体の設定 | Determinate Nix モジュール | `flake.nix`（`darwinModules.determinateNixConfig`） |
-| `~/.zshenv`・`~/.zprofile`・`~/.zshrc` | home-manager（`programs.zsh`） | `home.nix` |
-| git の設定（`~/.config/git/config`） | home-manager（`programs.git`） | `home.nix` |
-| `~/.ssh/config` | home-manager（`programs.ssh`） | `home.nix` |
-| CLI ツール（fzf, gh, ghq, git, neovim, vim, sheldon, starship, zoxide, tree, tenv, sqlite, ffmpeg, watchman） | home-manager（`home.packages`） | `home.nix` |
-| 開発用 CLI ツール（bat, delta, eza, fd, gh-dash, lazygit, ripgrep, shellcheck, uv） | home-manager（`home.packages`） | `home.nix` |
-| direnv + nix-direnv（`~/.zshrc` にフックを追加） | home-manager（`programs.direnv`） | `home.nix` |
-| GUI アプリ（cask）、tap、Mac App Store アプリ、VS Code 拡張 | nix-darwin の `homebrew` モジュール | `homebrew.nix` |
-| Homebrew に残すフォーミュラ（go, python@3.13, openjdk, mise, libpq, mas, docker-compose, runpodctl） | nix-darwin の `homebrew` モジュール | `homebrew.nix` |
-| 言語ランタイム（Python, Go, Java） | mise（Nix では管理しない） | `~/.config/mise/config.toml` を home-manager（`programs.mise`）で生成。`home.nix` |
+| macOS の設定（Dock、Finder、スクリーンショット） | nix-darwin | `modules/darwin/base.nix`（`darwinModules.base`） |
+| Nix 本体の設定 | Determinate Nix モジュール | `modules/darwin/determinate-nix.nix`（`darwinModules.determinateNixConfig`） |
+| `~/.zshenv`・`~/.zprofile`・`~/.zshrc` | home-manager（`programs.zsh`） | `hosts/m3mba/home.nix` |
+| git の設定（`~/.config/git/config`） | home-manager（`programs.git`） | `hosts/m3mba/home.nix` |
+| `~/.ssh/config` | home-manager（`programs.ssh`） | `hosts/m3mba/home.nix` |
+| CLI ツール（fzf, gh, ghq, git, neovim, vim, sheldon, starship, zoxide, tree, tenv, sqlite, ffmpeg, watchman） | home-manager（`home.packages`） | `hosts/m3mba/home.nix` |
+| 開発用 CLI ツール（bat, delta, eza, fd, gh-dash, lazygit, ripgrep, shellcheck, uv） | home-manager（`home.packages`） | `hosts/m3mba/home.nix` |
+| direnv + nix-direnv（`~/.zshrc` にフックを追加） | home-manager（`programs.direnv`） | `hosts/m3mba/home.nix` |
+| GUI アプリ（cask）、tap、Mac App Store アプリ、VS Code 拡張 | nix-darwin の `homebrew` モジュール | `hosts/m3mba/homebrew.nix` |
+| Homebrew に残すフォーミュラ（go, python@3.13, openjdk, mise, libpq, mas, docker-compose, runpodctl） | nix-darwin の `homebrew` モジュール | `hosts/m3mba/homebrew.nix` |
+| 言語ランタイム（Python, Go, Java） | mise（Nix では管理しない） | `~/.config/mise/config.toml` を home-manager（`programs.mise`）で生成。`hosts/m3mba/home.nix` |
 
 補足:
 
@@ -42,7 +61,7 @@ Apple Silicon の Mac（ユーザー `shuya`、ホスト設定 `m3mba`（このM
 | Java（OpenJDK 25.0.2） | `~/.local/share/mise/installs/java/openjdk-25/bin/java` | mise（`~/.config/mise/config.toml`） | Homebrew の `openjdk` も入っている |
 | mise 本体 | `/opt/homebrew/bin/mise` | Homebrew（`mise`） | |
 
-`home.nix` の `programs.mise.globalConfig` で、`~/.config/mise/config.toml` に次のバージョンを固定しています。
+`hosts/m3mba/home.nix` の `programs.mise.globalConfig` で、`~/.config/mise/config.toml` に次のバージョンを固定しています。
 
 - `java = "openjdk-25"`（もとの `~/.config/mise/config.toml` と同じ）
 - `python = "3.13.0"`（もとの `~/.tool-versions` と同じ）
@@ -60,7 +79,7 @@ mise が Go と Python を用意できるようになったら、Homebrew 側の
 
 1. 適用後に `mise install` を実行し、`which go python3` が `~/.local/share/mise` 配下を指すことを確認する。
 2. `brew uses --installed go python@3.13` で、他のフォーミュラの依存になっていないことを確認する（2026-11 時点では依存なし）。
-3. `homebrew.nix` の `brews` から `"go"` と `"python@3.13"` を消し、`brew uninstall go python@3.13` を実行する（`onActivation.cleanup = "none"` なので、リストから消しただけではアンインストールされません）。
+3. `hosts/m3mba/homebrew.nix` の `brews` から `"go"` と `"python@3.13"` を消し、`brew uninstall go python@3.13` を実行する（`onActivation.cleanup = "none"` なので、リストから消しただけではアンインストールされません）。
 
 Node.js も Volta から mise に寄せることはできますが、Volta で入れたグローバルツール（pnpm、yarn、firebase など）の入れ直しが要るため、別の作業として扱います。
 
