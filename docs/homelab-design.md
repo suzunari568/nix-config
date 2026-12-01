@@ -33,7 +33,7 @@
 
 ![ホームラボ全体](design/01-overview.svg)
 
-- 2 台とも有線で家のルーターにつなぎ（lab は USB-LAN、base は内蔵の LAN ポート）、IP は DHCP でもらいます。**base だけ Wi-Fi でもつなぎます**（Q22）。有線と Wi-Fi は NetworkManager に任せ、Wi-Fi のパスワードは git に入れずに base の中に保存します。lab は有線だけです。
+- 2 台とも有線で家のルーターにつなぎ（lab は USB-LAN、base は内蔵の LAN ポート）、IP は DHCP でもらいます。**2 台とも Wi-Fi でもつなげます**（Q22、Q23）。有線と Wi-Fi は NetworkManager に任せ、Wi-Fi のパスワードは git に入れずにそれぞれのマシンの中に保存します。
 - Mac・iPhone・base・lab はどれも Tailscale の tailnet に入ります。サービスを使うのは tailnet の中からだけです。名前は MagicDNS（`base` / `lab`）で引きます。
 - tailnet の端末の DNS は base の AdGuard Home にします（Tailscale の管理画面で設定）。ルーターは触らないので、base が止まっても家のネットはそのまま使えます。
 - base は外の死活監視サービス（healthchecks.io）に定期的に知らせます。知らせが止まるとメールが来ます。
@@ -59,7 +59,7 @@
 
 ![lab の中](design/03-lab.svg)
 
-- **今あるもの**：sshd、tailscaled、node exporter。base と同じ共通設定です。
+- **今あるもの**：sshd、tailscaled、node exporter、**Cockpit**（9190/tcp）、NetworkManager（USB-LAN と Wi-Fi `wlp0s20f3`）、tmux。base と同じ共通設定です（Q23）。
 - **これから**：
   - **Postgres**：lab の NixOS に直接入れます（`127.0.0.1:5432`）。k3s の中で動かすのは、あとで練習として。毎日 `pg_dump` して restic で base に送ります。
   - **incus**：Ubuntu の VM を作っては消す。apt と systemd の練習用。ストレージは `/srv` の下に btrfs、VM のネットワークは `incusbr0` の NAT。Web UI とリモート API は使わず、lab に ssh して `incus` コマンドで操作します。
@@ -115,7 +115,7 @@
 
 | ホスト | サービス | 待つところ | 誰から | 状態 |
 | --- | --- | --- | --- | --- |
-| base・lab | sshd | 22/tcp | LAN（base は有線・Wi-Fi）・tailnet（restic の SFTP もここ） | 今ある |
+| base・lab | sshd | 22/tcp | LAN（有線・Wi-Fi）・tailnet（restic の SFTP もここ） | 今ある |
 | base・lab | tailscaled（WireGuard） | 41641/udp | LAN（ほかの Tailscale の機械） | 今ある |
 | base・lab | node exporter | 9100/tcp | tailnet だけ（base の Prometheus） | 今ある |
 | base | AdGuard Home（DNS） | 53/udp・53/tcp | tailnet の端末（Tailscale の DNS 設定で base を指す） | これから |
@@ -123,7 +123,7 @@
 | base | Caddy | 443/tcp・8443/tcp・9443/tcp | tailnet | これから |
 | base | Grafana | `127.0.0.1:3000` | Caddy の `:443` 経由 | これから |
 | base | Prometheus | `127.0.0.1:9090` | Grafana・Caddy の `:9443` 経由 | これから |
-| base | Cockpit（管理画面） | 9190/tcp（HTTPS、自己署名） | tailnet だけ | 今ある |
+| base・lab | Cockpit（管理画面） | 9190/tcp（HTTPS、自己署名） | tailnet だけ | 今ある |
 | lab | Postgres | `127.0.0.1:5432` | lab の中だけ | これから |
 | lab | k3s API | 6443/tcp | tailnet（Mac の kubectl） | これから |
 | lab | Traefik（k3s の ServiceLB） | 80/tcp・443/tcp | tailnet | これから |
@@ -144,7 +144,8 @@
 | `base.‹tailnet›.ts.net` / `lab.‹tailnet›.ts.net` | MagicDNS の長い名前。Caddy の証明書もこの名前で取る | 今ある（証明書はこれから） |
 | `shuya` | 2 台共通のユーザー（wheel、sudo はパスワードなし） | 今ある |
 | `tailscale0` | Tailscale のインターフェース（firewall で全部許可） | 今ある |
-| `enx…` | lab の USB-LAN のインターフェース（名前は MAC アドレスから） | 今ある |
+| `enp0s13f0u1u3c2` | lab の USB-LAN のインターフェース（NetworkManager が DHCP） | 今ある |
+| `wlp0s20f3` | lab の Wi-Fi（Intel、`iwlwifi`。SSID とパスワードは lab の中にだけある） | 今ある |
 | `eno1` | base の内蔵の有線 LAN（NetworkManager が DHCP） | 今ある |
 | `wlp2s0` | base の Wi-Fi（Intel Wi-Fi 6 AX200、`iwlwifi`。SSID とパスワードは base の中にだけある） | 今ある |
 | `@root` `@home` `@nix` `@log` `@data` | btrfs のサブボリューム（`/`、`/home`、`/nix`、`/var/log`、`/srv`） | 今ある |
@@ -152,7 +153,7 @@
 | `https://base.‹tailnet›.ts.net/` | Grafana | これから |
 | `https://base.‹tailnet›.ts.net:8443/` | AdGuard Home の画面 | これから |
 | `https://base.‹tailnet›.ts.net:9443/` | Prometheus | これから |
-| `https://base.‹tailnet›.ts.net:9190/` | Cockpit（`https://base:9190/` でも開ける） | 今ある |
+| `https://base.‹tailnet›.ts.net:9190/` / `https://lab.‹tailnet›.ts.net:9190/` | Cockpit（`https://base:9190/`・`https://lab:9190/` でも開ける） | 今ある |
 | `/srv/restic` | restic の置き場（base は lab の分、lab は base の分） | これから |
 
 ## 決めたこと
@@ -181,6 +182,7 @@
 | Q20 | シークレットは **sops-nix**。Grafana のパスワードを入れるときに導入 | 必要になったときに入れる |
 | Q21 | base に **Cockpit** を入れる（2026-11-30）。ポートは初期値の 9090 を **9190** にずらし、9090 は Prometheus のままにする | サーバーの中を画面で見られる。Prometheus の 9090 は Grafana の設定や資料が前提にしている決まりの番号なので、人がブラウザで開くだけの Cockpit をずらすほうが手間が少ない。9091〜9094 は Pushgateway・Alertmanager がよく使うので避けた |
 | Q22 | base は**有線に加えて Wi-Fi でもつなぐ**（2026-11-30）。NetworkManager に有線と Wi-Fi を任せ、Wi-Fi の SSID とパスワードはリポジトリに書かずに一度だけ `nmcli` でつないで base の中に保存する。Wi-Fi の省電力は切る。firewall は有線と同じ | 手軽に置き場所を選べるようにしたい。sops-nix はまだ入れていないのでパスワードを git に入れない形にした。Cockpit のネットワークの画面も使える |
+| Q23 | **NetworkManager・tmux・Cockpit を lab にも入れ、2 台を同じにする**（2026-12-01）。3 つのモジュールは `common.nix` から読む。Cockpit の Origins は `networking.hostName` から作る。ポートは同じ 9190 で、LAN には開けない | 「lab も無線でつなぎたい。なぜ同じ設定じゃないのか」。lab は base に入れる前に試す機械なので、同じでないと試しにならない |
 
 ## あとでやること
 

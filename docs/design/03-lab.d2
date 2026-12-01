@@ -18,8 +18,10 @@ lab: "lab（node2）· NixOS" {
   icon: icons/nixos.svg
 
   ts0: "tailscale0\n全部許可" {class: now; icon: icons/tailscale.svg}
+  lan: "USB-LAN · Wi-Fi wlp0s20f3\n22 · 41641 だけ" {class: now; icon: icons/router.svg}
   sshd: "sshd\n:22" {class: now; icon: icons/key.svg}
   node: "node exporter\n:9100" {class: now; icon: icons/prometheus.svg}
+  cockpit: "Cockpit\n管理画面 :9190" {class: now; icon: icons/cockpit.svg}
 
   pg: "Postgres\n127.0.0.1:5432 · 1GB" {class: plan; icon: icons/postgresql.svg}
 
@@ -40,6 +42,8 @@ lab: "lab（node2）· NixOS" {
   repo: "/srv/restic\nbase の預かり分" {class: plan; icon: icons/backup.svg}
 
   ts0 -> sshd: "22/tcp" {class: e-now}
+  ts0 -> cockpit: "9190/tcp（HTTPS）" {class: e-now}
+  lan -> sshd: "22/tcp" {class: e-now}
   ts0 -> node: "9100/tcp" {class: e-plan}
   ts0 -> k3s: "6443 · 80 · 443/tcp" {class: e-plan}
   sshd -> incus: "incus コマンド" {class: e-plan}
