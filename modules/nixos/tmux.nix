@@ -1,4 +1,4 @@
-# 外出先から ssh shuya@base で入って作業するための道具。base だけで使う。
+# 外出先から ssh shuya@base（または lab）で入って作業するための道具。base・lab 共通（common.nix から読む）。
 # tmux：SSH が切れても中の作業は残り、入り直して `tmux new -A -s main` で続きから再開できる。
 # エディタは vim（common.nix で入っている）。EDITOR も vim にする。
 { ... }:
