@@ -18,10 +18,11 @@
 | `hosts/<host>/configuration.nix` | ホスト名など、ホストごとの設定 |
 | `modules/nixos/cockpit.nix` | Cockpit（管理画面）。base だけが読む |
 | `modules/nixos/networkmanager.nix` | NetworkManager（有線と Wi-Fi）。base だけが読む |
+| `modules/nixos/tmux.nix` | 外から作業するための tmux と vim（`EDITOR`）。base だけが読む |
 | `hosts/<host>/disko.nix` | ディスク構成。`/dev/nvme0n1` に GPT、ESP（1GiB）＋ btrfs |
 | `hosts/<host>/hardware-configuration.nix` | **今はプレースホルダー**。インストール時に実機から生成したものに置き換える |
 
-入っているのは土台と、base の Cockpit（下の「Cockpit」）と Wi-Fi（下の「Wi-Fi（base）」）だけです。Caddy、DNS、Prometheus＋Grafana、incus、k3s などは後の PR で足します。
+入っているのは土台と、base の Cockpit（下の「Cockpit」）と Wi-Fi（下の「Wi-Fi（base）」）、tmux（下の「外から作業する（base）」）だけです。Caddy、DNS、Prometheus＋Grafana、incus、k3s などは後の PR で足します。
 
 ### 共通設定のポイント
 
@@ -169,7 +170,7 @@ base には Cockpit が入っていて、ブラウザでサーバーの中（CPU
 
 ## Wi-Fi（base）
 
-base は有線（`eno1`）と Wi-Fi（`wlp2s0`、Intel の無線チップ。ドライバーは `iwlwifi`）の両方でつながります。どちらも NetworkManager が DHCP でつなぎ、両方つながっているときは有線が優先されます（NetworkManager は有線のほうに小さいメトリックを付ける）。
+base は有線（`eno1`）と Wi-Fi（`wlp2s0`、Intel Wi-Fi 6 AX200。ドライバーは `iwlwifi`）の両方でつながります。どちらも NetworkManager が DHCP でつなぎ、両方つながっているときは有線が優先されます（NetworkManager は有線のほうに小さいメトリックを付ける）。
 
 - 設定は `modules/nixos/networkmanager.nix`。Wi-Fi のファームウェアは `common.nix` の `hardware.enableRedistributableFirmware` で入っています。
 - 常時つないでおくサーバーなので、Wi-Fi の省電力は切っています（`networking.networkmanager.wifi.powersave = false`）。
@@ -180,7 +181,7 @@ base は有線（`eno1`）と Wi-Fi（`wlp2s0`、Intel の無線チップ。ド�
   ssh -t shuya@base sudo nmcli --ask device wifi connect "<SSID>"
   ```
 
-  つないだ情報は base の `/etc/NetworkManager/system-connections/` に保存され（root だけが読める）、再起動しても自動でつながります。デプロイしても消えません。
+  `--ask` を付けると、パスワードを画面で聞いてきます。つないだ情報は base の `/etc/NetworkManager/system-connections/` に保存され（root だけが読める）、再起動しても自動でつながります。デプロイしても消えません。
 - 様子を見る・やめる：
 
   ```sh
@@ -192,6 +193,25 @@ base は有線（`eno1`）と Wi-Fi（`wlp2s0`、Intel の無線チップ。ド�
 
 - 有線を抜いて Wi-Fi だけで動くか確かめるとき：先に `nmcli device` で `wlp2s0` が `connected` なのを見てからケーブルを抜き、少し待ってから Mac で `ssh shuya@base nmcli device` が通ること（`eno1` が `unavailable`、`wlp2s0` が `connected`）と、`tailscale ping base` が返ることを見ます。Tailscale は切り替わるまで数十秒かかることがあります。通らなければケーブルを挿し直します。
 - Cockpit の「ネットワーク」の画面からも、NetworkManager の様子が見られます（変えるのは nmcli か Nix で）。
+- NetworkManager に替えたとき、有線の IP が変わりました（10.18.96.144 → .146。DHCP で名乗る ID が dhcpcd と違うため）。`ssh shuya@base` は Tailscale の名前で入るので困りません。ルーターで DHCP 予約をするなら今の IP で。
+
+## 外から作業する（base）
+
+外出先からは Tailscale 越しに `ssh shuya@base` で入り、**tmux の中で**作業します。SSH が切れても tmux の中の作業（シェル、vim、動かしているコマンド）は base に残り、入り直すと続きから再開できます。エディタは vim です（`EDITOR=vim`）。
+
+```sh
+ssh shuya@base
+tmux new -A -s main     # 「main」という名前のセッションに入る（無ければ作る）
+vim ~/notes.md          # 編集して :w で保存。コマンドも tmux の中で動かす
+# Ctrl-b d で tmux から抜ける（作業は残る）。ネットが切れても同じ
+exit
+```
+
+入り直したら、同じ `tmux new -A -s main` で続きに戻ります。
+
+- よく使うキー（`Ctrl-b` を押してから）：`d` 抜ける、`c` 新しいウィンドウ、`n` / `p` 次・前のウィンドウ、`%` / `"` 左右・上下に分ける、`[` さかのぼって見る（`q` で戻る）。マウスでもスクロールやペインの選択ができます。
+- セッションの一覧は `tmux ls`、要らなくなったら `tmux kill-session -t main`。
+- 設定は `modules/nixos/tmux.nix`（最小限：マウス、履歴 1 万行、24 時間表示、Esc の待ちを短く）。base を再起動すると tmux の中身は消えます。
 
 ## nixpkgs の更新
 
