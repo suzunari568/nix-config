@@ -13,6 +13,13 @@ let
   ];
 in
 {
+  # 2 台で同じに使う道具：管理画面、有線と Wi-Fi、外から作業するための tmux と vim。
+  imports = [
+    ./cockpit.nix
+    ./networkmanager.nix
+    ./tmux.nix
+  ];
+
   # ---- ブート ----
   # Secure Boot は BIOS で無効にしておく（docs/homelab.md）
   boot.loader.systemd-boot.enable = true;
@@ -25,7 +32,9 @@ in
   hardware.enableRedistributableFirmware = true;
 
   # ---- ネットワーク ----
-  # 有線を DHCP で使う。base は modules/nixos/networkmanager.nix で NetworkManager に任せ、Wi-Fi も使う。
+  # 有線も Wi-Fi も NetworkManager（modules/nixos/networkmanager.nix）が DHCP でつなぐ。
+  # NetworkManager が networking.useDHCP を false にするので、この mkDefault は効かない（外すと NetworkManager を
+  # やめたときに dhcpcd へ戻らなくなるので残す）。
   networking.useDHCP = lib.mkDefault true;
   networking.firewall = {
     enable = true;

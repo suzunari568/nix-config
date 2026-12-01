@@ -1,6 +1,6 @@
-# NetworkManager：有線と Wi-Fi の両方を任せる。base だけで使う。
+# NetworkManager：有線と Wi-Fi の両方を任せる。base・lab 共通（common.nix から読む）。
 # Wi-Fi の SSID とパスワードはリポジトリに書かない。オーナーが一度だけ nmcli でつなぎ、
-# /etc/NetworkManager/system-connections/ に保存させる（docs/homelab.md の「Wi-Fi」）。
+# /etc/NetworkManager/system-connections/ に保存させる（docs/homelab.md の「Wi-Fi」）。SSID はホストごとに別々に保存される。
 { username, ... }:
 {
   networking.networkmanager = {
