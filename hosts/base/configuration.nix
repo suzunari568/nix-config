@@ -6,6 +6,7 @@
     ./disko.nix
     ../../modules/nixos/cockpit.nix
     ../../modules/nixos/networkmanager.nix
+    ../../modules/nixos/tmux.nix
   ];
 
   networking.hostName = "base";

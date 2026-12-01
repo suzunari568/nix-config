@@ -146,7 +146,7 @@
 | `tailscale0` | Tailscale のインターフェース（firewall で全部許可） | 今ある |
 | `enx…` | lab の USB-LAN のインターフェース（名前は MAC アドレスから） | 今ある |
 | `eno1` | base の内蔵の有線 LAN（NetworkManager が DHCP） | 今ある |
-| `wlp2s0` | base の Wi-Fi（Intel、`iwlwifi`。SSID とパスワードは base の中にだけある） | 今ある |
+| `wlp2s0` | base の Wi-Fi（Intel Wi-Fi 6 AX200、`iwlwifi`。SSID とパスワードは base の中にだけある） | 今ある |
 | `@root` `@home` `@nix` `@log` `@data` | btrfs のサブボリューム（`/`、`/home`、`/nix`、`/var/log`、`/srv`） | 今ある |
 | `incusbr0` | incus の NAT ブリッジ（初期値の名前） | これから |
 | `https://base.‹tailnet›.ts.net/` | Grafana | これから |
