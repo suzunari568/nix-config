@@ -49,38 +49,16 @@
       # nix-darwin configuration output
       darwinConfigurations.${hostname} = inputs.nix-darwin.lib.darwinSystem {
         inherit system;
+        # hosts/m3mba と modules/darwin のファイルが inputs と username を使えるようにする
+        specialArgs = { inherit inputs username; };
         modules = [
           # Add the determinate nix-darwin module
           inputs.determinate.darwinModules.default
           # Apply the modules output by this flake
           self.darwinModules.base
           self.darwinModules.determinateNixConfig
-          # Apply any other imported modules here
-          # Homebrew (casks, Mac App Store apps, remaining formulas)
-          ./homebrew.nix
-          # home-manager as a nix-darwin module
-          inputs.home-manager.darwinModules.home-manager
-          {
-            home-manager.useGlobalPkgs = true;
-            home-manager.useUserPackages = true;
-            # Existing files are renamed to *.hm-backup instead of being clobbered
-            home-manager.backupFileExtension = "hm-backup";
-            home-manager.users.${username} = import ./home.nix;
-          }
-
-          # In addition to adding modules in the style above, you can also
-          # add modules inline like this. Delete this if unnecessary.
-          (
-            {
-              config,
-              pkgs,
-              lib,
-              ...
-            }:
-            {
-              # Inline nix-darwin configuration
-            }
-          )
+          # このMac固有の設定（Homebrew、home-manager）
+          ./hosts/m3mba/configuration.nix
         ];
       };
 
@@ -108,70 +86,9 @@
       # nix-darwin module outputs
       darwinModules = {
         # Some base configuration
-        base =
-          {
-            config,
-            pkgs,
-            lib,
-            ...
-          }:
-          {
-            # Required for nix-darwin to work
-            system.stateVersion = 1;
-
-            system.primaryUser = username;
-
-            users.users.${username} = {
-              name = username;
-              home = "/Users/${username}";
-              # See the reference docs for more on user config:
-              # https://nix-darwin.github.io/nix-darwin/manual/#opt-users.users
-            };
-
-            # Other configuration parameters
-            # See here: https://nix-darwin.github.io/nix-darwin/manual
-            system.defaults = {
-              dock = {
-                autohide = true;
-                show-recents = false;
-              };
-
-              finder = {
-                ShowPathbar = true;
-                AppleShowAllExtensions = true;
-              };
-
-              screencapture = {
-                target = "clipboard";
-              };
-            };
-          };
-
+        base = ./modules/darwin/base.nix;
         # Determinate Nix configuration
-        determinateNixConfig =
-          {
-            config,
-            pkgs,
-            lib,
-            ...
-          }:
-          {
-            determinateNix = {
-              # Enable Determinate to handle your Nix configuration
-              enable = true;
-
-              # Custom Determinate Nix settings written to /etc/nix/nix.custom.conf
-              customSettings = {
-                # Enables parallel evaluation (remove this setting or set the value to 1 to disable)
-                eval-cores = 0;
-                extra-experimental-features = [
-                  "build-time-fetch-tree" # Enables build-time flake inputs
-                ];
-                # Other settings
-              };
-            };
-          };
-
+        determinateNixConfig = ./modules/darwin/determinate-nix.nix;
         # Add other module outputs here
       };
 
