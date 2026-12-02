@@ -37,7 +37,7 @@ Simple Icons のアイコンは **CC0 1.0** です。ただし NixOS のロゴ�
 | ファイル | 何を指すか | Lucide の名前 |
 | --- | --- | --- |
 | `laptop.svg` | ノート PC（base・lab） | `laptop` |
-| `smartphone.svg` | iPhone | `smartphone` |
+| `smartphone.svg` | iPhone（スマホ） | `smartphone` |
 | `router.svg` | 家のルーター・USB-LAN・ブリッジ | `router` |
 | `cloud.svg` | インターネット・cache.nixos.org・家の外のコピー | `cloud` |
 | `key.svg` | sshd（鍵だけ） | `key-round` |
@@ -47,6 +47,9 @@ Simple Icons のアイコンは **CC0 1.0** です。ただし NixOS のロゴ�
 | `user.svg` | オーナー | `user` |
 | `globe.svg` | 上流 DNS | `globe` |
 | `heartbeat.svg` | healthchecks.io・死活監視の知らせ | `heart-pulse` |
+| `bot.svg` | bot（domm・dango・chappy） | `bot` |
+| `devices.svg` | 手元の端末（スマホ・iPad） | `tablet-smartphone` |
+| `flask.svg` | ラボサーバー（実験用） | `flask-conical` |
 
 ## アイコンを足すとき
 
