@@ -138,6 +138,12 @@
       java = "openjdk-25"; # was already in ~/.config/mise/config.toml
       python = "3.13.0"; # was in ~/.tool-versions
       go = "1.27.3"; # currently from Homebrew `go`; run `mise install go` after switching
+      # Fallback for folders that do not pin a version (otherwise the mise
+      # shims fail with "No version is set for shim: node").
+      node = "24"; # LTS line
+      # pnpm switches to the version in a project's `packageManager` field
+      # by itself; projects with their own mise.toml pin it there.
+      pnpm = "11";
     };
   };
 
