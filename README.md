@@ -54,7 +54,7 @@ docs/                     手順書・設計メモ
 | direnv + nix-direnv（`~/.zshrc` にフックを追加） | home-manager（`programs.direnv`） | `hosts/m3mba/home.nix` |
 | GUI アプリ（cask）、tap、Mac App Store アプリ、VS Code 拡張 | nix-darwin の `homebrew` モジュール | `hosts/m3mba/homebrew.nix` |
 | Homebrew に残すフォーミュラ（go, python@3.13, openjdk, mise, libpq, mas, docker-compose, runpodctl） | nix-darwin の `homebrew` モジュール | `hosts/m3mba/homebrew.nix` |
-| 言語ランタイム（Python, Go, Java） | mise（Nix では管理しない） | `~/.config/mise/config.toml` を home-manager（`programs.mise`）で生成。`hosts/m3mba/home.nix` |
+| 言語ランタイム（Node.js, pnpm, Python, Go, Java） | mise（Nix では管理しない） | `~/.config/mise/config.toml` を home-manager（`programs.mise`）で生成。`hosts/m3mba/home.nix` |
 
 補足:
 
@@ -82,6 +82,8 @@ docs/                     手順書・設計メモ
 - `java = "openjdk-25"`（もとの `~/.config/mise/config.toml` と同じ）
 - `python = "3.13.0"`（もとの `~/.tool-versions` と同じ）
 - `go = "1.27.3"`（いま Homebrew で使っているものと同じ）
+- `node = "24"`（LTS の 24 系。バージョンを決めていないフォルダで、mise の shims が「No version is set for shim: node」になるのを防ぐ）
+- `pnpm = "11"`（node と同じ理由。プロジェクトの `packageManager` や `mise.toml` に書かれたバージョンがあれば、そちらが使われる）
 
 適用後の注意:
 
@@ -97,7 +99,7 @@ mise が Go と Python を用意できるようになったら、Homebrew 側の
 2. `brew uses --installed go python@3.13` で、他のフォーミュラの依存になっていないことを確認する（2026-11 時点では依存なし）。
 3. `hosts/m3mba/homebrew.nix` の `brews` から `"go"` と `"python@3.13"` を消し、`brew uninstall go python@3.13` を実行する（`onActivation.cleanup = "none"` なので、リストから消しただけではアンインストールされません）。
 
-Node.js も Volta から mise に寄せることはできますが、Volta で入れたグローバルツール（pnpm、yarn、firebase など）の入れ直しが要るため、別の作業として扱います。
+Node.js と pnpm は mise のグローバル設定にも入れましたが、Volta と `/opt/homebrew/bin/pnpm`（Homebrew のフォーミュラではなく、`npm i -g` で入ったもの）はまだ消していません（nodebrew は 2026-12 時点で入っていません）。対話シェルでは `mise activate` が後から PATH の先頭に入るので mise が使われますが、`~/.zshrc` を読まないシェル（`zsh -c`、スクリプト、GUI アプリ）では `~/.zshenv` の Volta が先に見つかります。Volta で入れたグローバルツール（yarn、firebase など）の入れ直しが要るため、片付けは別の作業として扱います。
 
 ## 適用方法
 
