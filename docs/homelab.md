@@ -2,12 +2,13 @@
 
 ノート PC 2 台を NixOS のサーバーにして、この flake で管理します。
 外には公開せず、Tailscale の中だけで使います。
-設計図（全体・各マシンの中・デプロイ／監視／バックアップの流れ）は [homelab-design.md](homelab-design.md) にあります。
+設計図（全体・各マシンの中・デプロイ／監視／バックアップの流れ・役割分担）は [homelab-design.md](homelab-design.md) にあります。
+どの機械で何をするかは [役割分担](homelab-design.md#8-役割分担) にあります（Mac＝メインPC、base＝ホームサーバー、lab＝ラボサーバー、スマホ・iPad＝手元の端末）。
 
 | 名前 | 役割 | 機種 | CPU | RAM | ディスク |
 | --- | --- | --- | --- | --- | --- |
-| `base`（node1） | 壊さない土台 | dynabook GX83/MLE | i7-10510U | 8GB | NVMe 512GB |
-| `lab`（node2） | 壊していい実験機 | Dell Inspiron 7300 | i7-1165G7 | 8GB | NVMe 512GB |
+| `base`（node1） | ホームサーバー（司令塔）。壊さない土台 | dynabook GX83/MLE | i7-10510U | 8GB | NVMe 512GB |
+| `lab`（node2） | ラボサーバー（実験用）。壊していい実験機 | Dell Inspiron 7300 | i7-1165G7 | 8GB | NVMe 512GB |
 
 ## ファイル
 

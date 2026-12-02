@@ -8,10 +8,10 @@ title: |md
 
 direction: right
 
-devices: 手元の端末 {
+devices: 手元の端末・メインPC {
   class: group
-  mac: "Mac\nnix-config" {class: thing; icon: icons/apple.svg}
-  iphone: "iPhone" {class: thing; icon: icons/smartphone.svg}
+  mac: "メインPC（Mac）\nnix-config" {class: thing; icon: icons/apple.svg}
+  iphone: "スマホ · iPad" {class: thing; icon: icons/devices.svg}
 }
 
 tailnet: "tailnet\nMagicDNS：base / lab\nDNS は base を使う" {
@@ -24,8 +24,8 @@ home: 家の LAN {
 
   router: "ルーター\nDHCP（できれば予約）" {class: thing; icon: icons/router.svg}
 
-  base: "base（node1）\n壊さない土台\nDNS · HTTPS · 監視" {class: now; icon: icons/laptop.svg}
-  lab: "lab（node2）\n壊していい実験機\nPostgres · incus · k3s" {class: now; icon: icons/laptop.svg}
+  base: "ホームサーバー（司令塔）\nbase（node1）\nOrca · DNS · HTTPS · 監視" {class: now; icon: icons/laptop.svg}
+  lab: "ラボサーバー（実験用）\nlab（node2）\nPostgres · incus · k3s" {class: now; icon: icons/laptop.svg}
 
   router -> base: "有線 · Wi-Fi" {class: e-now}
   router -> lab: "USB-LAN · Wi-Fi" {class: e-now}

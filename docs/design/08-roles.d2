@@ -1,0 +1,73 @@
+# 図 8：役割分担（どの機械で何をするか。2026-12-02 にオーナーが決めた）
+# 説明と表は docs/homelab-design.md の「8. 役割分担」。
+...@_style
+
+title: |md
+  # 役割分担
+  判断のコツ：**Mac でしかできない → メインPC**、**重い（メモリ・長時間）→ ラボサーバー**、**それ以外 → ホームサーバー**
+| {near: top-center}
+
+direction: right
+
+owner: "オーナー" {class: thing; icon: icons/user.svg}
+
+hand: "手元の端末\nスマホ · iPad" {
+  class: group
+  icon: icons/devices.svg
+  mobile: "Orca Mobile\n司令塔に依頼 · 結果を見る" {class: ext}
+  cockpit: "Cockpit\n様子を見る" {class: ext; icon: icons/cockpit.svg}
+}
+
+tailnet: "Tailscale の中だけ（インターネットには公開しない）" {
+  class: group
+  icon: icons/tailscale.svg
+
+  home: "ホームサーバー（司令塔）\nbase" {
+    class: host
+    icon: icons/nixos.svg
+
+    orca: "常駐の Orca\n閉じない · 止まらない" {class: plan}
+    domm: "bot「domm」\n日常の窓口" {class: plan; icon: icons/bot.svg}
+    work: "会話 · タスク\n自動実行（daily など）\n軽い開発" {class: plan}
+    limit: "worker は同時に 1 つ\n（RAM 8GB）" {class: note}
+
+    domm -> orca: "" {class: e-plan}
+    orca -> work: "" {class: e-plan}
+  }
+
+  main: "メインPC\nMac" {
+    class: host
+    icon: icons/apple.svg
+
+    dango: "bot「dango」\nMac の環境 · 重い開発" {class: now; icon: icons/bot.svg}
+    work: "重い作業\niPhone アプリ（Xcode）\nMac 固有の作業\nブラウザのログインが要る作業" {class: now}
+
+    dango -> work: "" {class: e-now}
+  }
+
+  lab: "ラボサーバー（実験用）\nlab" {
+    class: host
+    icon: icons/flask.svg
+
+    break: "壊していい実験" {class: now}
+    runner: "GitLab Runner" {class: later}
+    k3s: "k3s" {class: plan; icon: icons/k3s.svg}
+  }
+}
+
+github: "GitHub" {class: thing; icon: icons/github.svg}
+chappy: "旧 bot「chappy」\n切り替えはオーナーの確認後" {class: later; icon: icons/bot.svg}
+
+owner -> hand: "" {class: e-ext}
+owner -> tailnet.main: "向かって作業" {class: e-ext}
+hand.mobile -> tailnet.home.orca: "依頼 · 結果" {class: e-plan}
+hand.cockpit -> tailnet.home: "様子見" {class: e-now}
+hand.cockpit -> tailnet.lab: "様子見" {class: e-now}
+tailnet.main -> tailnet.home.orca: "Orca でつなぐ\n（Mac を閉じても動く）" {class: e-plan}
+tailnet.home.orca -> github: "コネクタ" {class: e-plan}
+chappy -> tailnet.home.domm: "引き継ぎ中" {class: e-later}
+
+later-note: |md
+  **あとで**：GitLab 本体のセルフホストは Mac mini などを入れてから
+| {class: note}
+later-note -> tailnet.lab: "" {class: e-note}
