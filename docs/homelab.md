@@ -229,7 +229,8 @@ base で Orca を画面なしで動かし続け（`orca serve`）、Mac とス�
 - 本体は公式リリースの `orca-server-linux-x64.tar.gz`（画面なしのサーバーと CLI、Node 同梱）。nixpkgs には無いので、`fetchurl` でバージョンとハッシュを固定して Nix で入れます。中のバイナリは書き換えず、nix-ld で動かします。
 - 動かすのは専用ユーザー `orca`（`/home/orca`）。`wheel` に入れないので sudo できません。パスワードも SSH 鍵も無く、入るときは shuya から `sudo -iu orca` です。
 - systemd の `orca.service` が `orca serve --supervise --port 6768 --bind <base の Tailscale IPv4> --pairing-address <base の MagicDNS 名> --refuse-public --no-pairing` を起動します。IP と名前は起動時に `tailscale` から取ります（リポジトリには書かない）。LAN 側では待たず、firewall も開けません。
-- `--no-pairing` なので、起動のたびにペアリング用のリンクを journal に出しません。ペアリングは下の `orca pair` で、必要なときに作ります。
+- `--no-pairing` なので、起動のたびにペアリング用のリンクを journal に出しません（journal には `Pairing unavailable: disabled_by_operator` と出ますが、それで正常です）。ペアリングは下の `orca pair` で、必要なときに作ります。`--no-pairing` で起動していても `orca pair` は使えます。
+- journal に出る `refused stop request ... EROFS: read-only file system` は気にしなくて大丈夫です。Orca が起動時に、自分のインストール先（読み取り専用の Nix ストア）にある停止用のファイルを片付けようとして出るだけで、動作には影響しません。
 - `orca` ユーザーで使える道具：`orca`、`claude`（nixpkgs の claude-code）、`git`、`ssh`、`jq`。
 - メモリ：RAM 8GB なので、Orca と agent 全部で 5GB まで（`MemoryMax`）。超えると一番大きいプロセス（ふつうは agent）が落ち、Orca 本体は動き続けます。
 - **worker は 1 つずつ**：Orca 1.4.286 にはサーバー全体で worker の数を絞る設定がありません。base に頼むときは、同時に動かす worker を 1 つにしてください（コーディネーターへの指示に「worker は 1 つまで」と書く）。
@@ -252,10 +253,10 @@ ss -ltnp | grep 6768           # 100.x.y.z:6768 だけで待っていること�
    ```sh
    ssh shuya@base
    sudo -iu orca
-   orca pair --address "$(tailscale status --json | jq -r .Self.DNSName | sed 's/\.$//')"
+   orca pair --rotate --address "$(tailscale status --json | jq -r .Self.DNSName | sed 's/\.$//')"
    ```
 
-   `orca://pair?...` のコードが出ます。使われるまで同じコードが出ます（作り直すときは `--rotate`）。
+   `orca://pair?...` のコードが出ます。`--rotate` で、それまでに作った使っていないコード（導入時の動作確認で作ったものなど）を無効にします。
 2. Mac の Orca で **Settings → Remote Orca Servers → Add Server** を開き、コードを貼る。名前は `base`。
    ターミナルでするなら `orca environment add --name base --pairing-code '<コード>'`（シェルの履歴にコードが残るので、使い終わったら履歴から消す）。
 3. Mac で `orca environment list` に `base` が出ればつながっています。
@@ -267,7 +268,7 @@ ss -ltnp | grep 6768           # 100.x.y.z:6768 だけで待っていること�
 ```sh
 ssh shuya@base
 sudo -iu orca
-orca pair --mobile --address "$(tailscale status --json | jq -r .Self.DNSName | sed 's/\.$//')"
+orca pair --mobile --rotate --address "$(tailscale status --json | jq -r .Self.DNSName | sed 's/\.$//')"
 ```
 
 ターミナルに QR コードが出るので、スマホの Orca Mobile で読みます。QR を撮って人に送らないでください。
