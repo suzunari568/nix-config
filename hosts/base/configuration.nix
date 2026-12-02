@@ -4,6 +4,8 @@
   imports = [
     ./hardware-configuration.nix
     ./disko.nix
+    # 常駐 Orca（base だけ）
+    ../../modules/nixos/orca.nix
   ];
 
   networking.hostName = "base";

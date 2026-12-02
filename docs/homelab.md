@@ -19,10 +19,11 @@
 | `modules/nixos/cockpit.nix` | Cockpit（管理画面）。`common.nix` から読む（2 台共通） |
 | `modules/nixos/networkmanager.nix` | NetworkManager（有線と Wi-Fi）。`common.nix` から読む（2 台共通） |
 | `modules/nixos/tmux.nix` | 外から作業するための tmux と vim（`EDITOR`）。`common.nix` から読む（2 台共通） |
+| `modules/nixos/orca.nix` | 常駐 Orca（画面なしの `orca serve`）と専用ユーザー `orca`。`hosts/base/configuration.nix` から読む（base だけ） |
 | `hosts/<host>/disko.nix` | ディスク構成。`/dev/nvme0n1` に GPT、ESP（1GiB）＋ btrfs |
 | `hosts/<host>/hardware-configuration.nix` | **今はプレースホルダー**。インストール時に実機から生成したものに置き換える |
 
-入っているのは土台と、2 台共通の Cockpit（下の「Cockpit」）、Wi-Fi（下の「Wi-Fi」）、tmux（下の「外から作業する」）だけです。Caddy、DNS、Prometheus＋Grafana、incus、k3s などは後の PR で足します。
+入っているのは土台と、2 台共通の Cockpit（下の「Cockpit」）、Wi-Fi（下の「Wi-Fi」）、tmux（下の「外から作業する」）と、base の常駐 Orca（下の「常駐 Orca（base）」）だけです。Caddy、DNS、Prometheus＋Grafana、incus、k3s などは後の PR で足します。
 
 ### 共通設定のポイント
 
@@ -220,6 +221,79 @@ exit
 - よく使うキー（`Ctrl-b` を押してから）：`d` 抜ける、`c` 新しいウィンドウ、`n` / `p` 次・前のウィンドウ、`%` / `"` 左右・上下に分ける、`[` さかのぼって見る（`q` で戻る）。マウスでもスクロールやペインの選択ができます。
 - セッションの一覧は `tmux ls`、要らなくなったら `tmux kill-session -t main`。
 - 設定は `modules/nixos/tmux.nix`（最小限：マウス、履歴 1 万行、24 時間表示、Esc の待ちを短く）。2 台とも同じです。再起動すると tmux の中身は消えます。
+
+## 常駐 Orca（base）
+
+base で Orca を画面なしで動かし続け（`orca serve`）、Mac とスマホの Orca から Tailscale 越しにつなぎます。Mac を閉じても、base に頼んだ作業は base で続きます。設定は `modules/nixos/orca.nix` です。
+
+- 本体は公式リリースの `orca-server-linux-x64.tar.gz`（画面なしのサーバーと CLI、Node 同梱）。nixpkgs には無いので、`fetchurl` でバージョンとハッシュを固定して Nix で入れます。中のバイナリは書き換えず、nix-ld で動かします。
+- 動かすのは専用ユーザー `orca`（`/home/orca`）。`wheel` に入れないので sudo できません。パスワードも SSH 鍵も無く、入るときは shuya から `sudo -iu orca` です。
+- systemd の `orca.service` が `orca serve --supervise --port 6768 --bind <base の Tailscale IPv4> --pairing-address <base の MagicDNS 名> --refuse-public --no-pairing` を起動します。IP と名前は起動時に `tailscale` から取ります（リポジトリには書かない）。LAN 側では待たず、firewall も開けません。
+- `--no-pairing` なので、起動のたびにペアリング用のリンクを journal に出しません。ペアリングは下の `orca pair` で、必要なときに作ります。
+- `orca` ユーザーで使える道具：`orca`、`claude`（nixpkgs の claude-code）、`git`、`ssh`、`jq`。
+- メモリ：RAM 8GB なので、Orca と agent 全部で 5GB まで（`MemoryMax`）。超えると一番大きいプロセス（ふつうは agent）が落ち、Orca 本体は動き続けます。
+- **worker は 1 つずつ**：Orca 1.4.286 にはサーバー全体で worker の数を絞る設定がありません。base に頼むときは、同時に動かす worker を 1 つにしてください（コーディネーターへの指示に「worker は 1 つまで」と書く）。
+
+### 状態を見る
+
+```sh
+ssh shuya@base
+systemctl status orca
+journalctl -u orca -b          # 今回の起動からのログ
+ss -ltnp | grep 6768           # 100.x.y.z:6768 だけで待っていること（0.0.0.0 や LAN の IP ではない）
+```
+
+### Mac をつなぐ（初回だけ）
+
+ペアリングのコードは秘密です。チャットや issue に貼らず、コミットもしないでください。
+
+1. base で Mac 用のコードを出す。
+
+   ```sh
+   ssh shuya@base
+   sudo -iu orca
+   orca pair --address "$(tailscale status --json | jq -r .Self.DNSName | sed 's/\.$//')"
+   ```
+
+   `orca://pair?...` のコードが出ます。使われるまで同じコードが出ます（作り直すときは `--rotate`）。
+2. Mac の Orca で **Settings → Remote Orca Servers → Add Server** を開き、コードを貼る。名前は `base`。
+   ターミナルでするなら `orca environment add --name base --pairing-code '<コード>'`（シェルの履歴にコードが残るので、使い終わったら履歴から消す）。
+3. Mac で `orca environment list` に `base` が出ればつながっています。
+
+### スマホをつなぐ（初回だけ）
+
+スマホの Tailscale をオンにしておきます（Orca Mobile は tailnet の中から base につなぐ）。
+
+```sh
+ssh shuya@base
+sudo -iu orca
+orca pair --mobile --address "$(tailscale status --json | jq -r .Self.DNSName | sed 's/\.$//')"
+```
+
+ターミナルに QR コードが出るので、スマホの Orca Mobile で読みます。QR を撮って人に送らないでください。
+
+### Claude Code にログインする（初回だけ）
+
+agent（Claude Code）は `orca` ユーザーとしてログインします。認証の情報は `/home/orca/.claude` に保存され、Nix やリポジトリには入りません。
+
+```sh
+ssh shuya@base
+sudo -iu orca
+claude          # 起動したら /login。出た URL を Mac のブラウザで開いてログインし、表示されたコードを貼る
+```
+
+ログインできたら `/exit` で抜けます。表示された URL やコードは人に送らないでください。
+
+### Orca を更新する
+
+Mac の Orca と大きく離れないように、`modules/nixos/orca.nix` の `version` と `hash` を書き換えます。
+
+```sh
+nix store prefetch-file --json https://github.com/stablyai/orca/releases/download/v<バージョン>/orca-server-linux-x64.tar.gz
+# 出た "hash" を orca.nix の hash に入れて、いつもどおりデプロイ
+```
+
+`orca environment update`（SSH で管理する Orca の更新）は使いません。base の Orca は Nix のストアに入っていて書き換えられないためです。
 
 ## nixpkgs の更新
 

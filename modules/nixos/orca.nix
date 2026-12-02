@@ -1,0 +1,133 @@
+# 常駐 Orca：画面なしの `orca serve` を base で動かす（hosts/base/configuration.nix から読む。base だけ）。
+# Mac・スマホの Orca から Tailscale 経由でつなぎ、Mac を閉じていても agent が base で動き続けるようにする。
+#
+# - 本体は公式リリースのサーバー用 tar（orca-server-linux-x64.tar.gz、Node 同梱、画面なし）。nixpkgs には無い。
+#   中の Node などは一般的な Linux 向けのバイナリなので、書き換えずに nix-ld で動かす（Orca は同梱 Node を
+#   ハッシュで確かめるので、patchelf で書き換えない）。
+# - sudo できない専用ユーザー orca で動かす（wheel に入れない）。agent の認証や作業ファイルは /home/orca に置く。
+# - 待ち受けは base の Tailscale の IPv4 だけ。IP と tailnet 名はリポジトリに書かず、起動時に tailscale から取る。
+#   firewall は開けない（tailscale0 は common.nix で全部許可している）。
+# - 手順（ペアリング、Claude Code のログイン、更新）は docs/homelab.md の「常駐 Orca」。
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  port = 6768;
+
+  # 公式リリースのサーバー用 tar。更新は version と hash を書き換える（docs/homelab.md）。
+  orcaServer = pkgs.stdenvNoCC.mkDerivation rec {
+    pname = "orca-server";
+    version = "1.4.286";
+    src = pkgs.fetchurl {
+      url = "https://github.com/stablyai/orca/releases/download/v${version}/orca-server-linux-x64.tar.gz";
+      hash = "sha256-nc1+ITuRbXNSxl+AYQVAI3zB/ZH47DgQmNs6coySSXU=";
+    };
+    dontConfigure = true;
+    dontBuild = true;
+    # 中のバイナリはそのまま使う（nix-ld で動かす）。
+    dontFixup = true;
+    installPhase = ''
+      mkdir -p $out/libexec $out/bin
+      cp -a . $out/libexec/orca-server
+      ln -s $out/libexec/orca-server/bin/orca-ide $out/bin/orca
+    '';
+    meta = {
+      description = "Orca の画面なしサーバー（orca serve）と CLI";
+      homepage = "https://github.com/stablyai/orca";
+      license = lib.licenses.mit;
+      platforms = [ "x86_64-linux" ];
+      mainProgram = "orca";
+    };
+  };
+
+  # orca ユーザーの端末と agent で使うもの
+  agentPackages = with pkgs; [
+    orcaServer
+    claude-code
+    git
+    openssh
+    jq
+  ];
+
+  startScript = pkgs.writeShellScript "orca-serve" ''
+    set -eu
+    # tailscaled が起きても IP が付くまで少しかかるので待つ（最大 2 分）。
+    ip=""
+    for _ in $(seq 1 60); do
+      ip=$(tailscale ip -4 2>/dev/null | head -n1 || true)
+      [ -n "$ip" ] && break
+      sleep 2
+    done
+    if [ -z "$ip" ]; then
+      echo "Tailscale の IPv4 が取れないので起動しない" >&2
+      exit 1
+    fi
+    # クライアントに知らせる名前は MagicDNS の名前（base.<tailnet>.ts.net）。取れなければホスト名。
+    name=$(tailscale status --json 2>/dev/null | jq -r '.Self.DNSName // empty' | sed 's/\.$//' || true)
+    exec orca serve --supervise --port ${toString port} \
+      --bind "$ip" --pairing-address "''${name:-${config.networking.hostName}}" \
+      --refuse-public --no-pairing
+  '';
+in
+{
+  # Orca の同梱 Node などを NixOS で動かす
+  programs.nix-ld.enable = true;
+
+  # Claude Code（nixpkgs の claude-code）は unfree
+  nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "claude-code" ];
+
+  # sudo できない専用ユーザー。パスワードも SSH 鍵も持たせない（入るときは shuya から `sudo -iu orca`）。
+  users.users.orca = {
+    isNormalUser = true;
+    description = "Orca (always-on runtime)";
+    home = "/home/orca";
+    createHome = true;
+    extraGroups = [ ];
+    packages = agentPackages;
+  };
+
+  systemd.services.orca = {
+    description = "Orca runtime server (headless, Tailscale only)";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "network-online.target"
+      "tailscaled.service"
+    ];
+    wants = [
+      "network-online.target"
+      "tailscaled.service"
+    ];
+    path = agentPackages ++ [
+      pkgs.bash
+      pkgs.coreutils
+      pkgs.gnugrep
+      pkgs.gnused
+      pkgs.procps
+      config.services.tailscale.package
+    ];
+    environment = {
+      HOME = "/home/orca";
+      # nix-ld の場所。systemd のサービスにはログインシェルの環境変数が入らないので、ここで渡す。
+      NIX_LD = "/run/current-system/sw/share/nix-ld/lib/ld.so";
+      NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
+    };
+    serviceConfig = {
+      User = "orca";
+      Group = "users";
+      WorkingDirectory = "/home/orca";
+      ExecStart = startScript;
+      # --supervise が自分で再起動する。何度も落ちたときは exit 0 で止まるので、そのときは systemd も再起動しない。
+      Restart = "on-failure";
+      RestartSec = 10;
+      NoNewPrivileges = true;
+      # RAM 8GB なので、Orca と agent 全部で 5GB まで（残りを OS と他のサービスに残す）。
+      # agent が 1 つ OOM で落ちても、Orca 本体は止めない。
+      MemoryHigh = "4G";
+      MemoryMax = "5G";
+      OOMPolicy = "continue";
+    };
+  };
+}
