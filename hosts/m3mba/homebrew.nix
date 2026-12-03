@@ -64,6 +64,7 @@
       "postman"
       "rectangle"
       "scroll-reverser"
+      "slack"
       "spotify"
       "tableplus"
       "tailscale-app" # Tailscale menu bar app (VPN to the homelab; MagicDNS)
