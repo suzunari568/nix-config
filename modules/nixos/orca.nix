@@ -101,6 +101,8 @@ in
       "tailscaled.service"
     ];
     path = agentPackages ++ [
+      # Codex がコマンドをサンドボックスで動かすのに使う（bwrap）。無いと Codex が警告を出す。
+      pkgs.bubblewrap
       pkgs.bash
       pkgs.coreutils
       pkgs.gnugrep
