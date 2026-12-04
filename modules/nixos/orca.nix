@@ -12,10 +12,24 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 let
   port = 6768;
+
+  # unfree を許すパッケージ。安定版と unstable の両方の pkgs に同じものを渡す
+  # （片方だけだと、もう片方の評価が unfree で落ちる）。
+  allowedUnfree = [ "claude-code" ];
+  allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) allowedUnfree;
+
+  # Claude Code だけ nixpkgs-unstable から取る（flake.nix の nixpkgs-unstable）。
+  # 安定版チャンネルの claude-code は数週間遅れて、新しいモデル（Opus 5.5 など）が使えないため。
+  # システム全体の nixpkgs は安定版のまま。
+  pkgsUnstable = import inputs.nixpkgs-unstable {
+    inherit (pkgs.stdenv.hostPlatform) system;
+    config.allowUnfreePredicate = allowUnfreePredicate;
+  };
 
   # 公式リリースのサーバー用 tar。更新は version と hash を書き換える（docs/homelab.md）。
   orcaServer = pkgs.stdenvNoCC.mkDerivation rec {
@@ -44,13 +58,16 @@ let
   };
 
   # orca ユーザーの端末と agent で使うもの
-  agentPackages = with pkgs; [
+  agentPackages = [
     orcaServer
-    claude-code
+    # Claude Code は unstable から（上の pkgsUnstable）
+    pkgsUnstable.claude-code
+  ]
+  ++ (with pkgs; [
     git
     openssh
     jq
-  ];
+  ]);
 
   startScript = pkgs.writeShellScript "orca-serve" ''
     set -eu
@@ -76,8 +93,8 @@ in
   # Orca の同梱 Node などを NixOS で動かす
   programs.nix-ld.enable = true;
 
-  # Claude Code（nixpkgs の claude-code）は unfree
-  nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "claude-code" ];
+  # Claude Code は unfree（unstable 側の pkgs にも上の let で同じ許可を渡している）
+  nixpkgs.config.allowUnfreePredicate = allowUnfreePredicate;
 
   # sudo できない専用ユーザー。パスワードも SSH 鍵も持たせない（入るときは shuya から `sudo -iu orca`）。
   users.users.orca = {

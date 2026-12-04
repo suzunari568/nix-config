@@ -25,6 +25,10 @@
     # NixOS マシンは Mac とは別の nixpkgs（NixOS のテストを通った安定版チャンネル）を使う。
     # Mac 側の `nix flake update nixpkgs` でサーバーが動かないように、ロックも別にしている。
     nixpkgs-nixos.url = "github:NixOS/nixpkgs/nixos-26.05";
+    # claude-code だけ新しいものを使うための nixpkgs-unstable（modules/nixos/orca.nix）。
+    # 安定版チャンネルの claude-code は数週間遅れるので、新しいモデルが使えないことがある。
+    # システム全体の nixpkgs（nixpkgs-nixos）はこれでは上げない。
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs-nixos";
@@ -70,7 +74,7 @@
           mkHost =
             host:
             inputs.nixpkgs-nixos.lib.nixosSystem {
-              specialArgs = { inherit username; };
+              specialArgs = { inherit inputs username; };
               modules = [
                 inputs.disko.nixosModules.disko
                 ./modules/nixos/common.nix
