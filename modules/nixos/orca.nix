@@ -17,6 +17,7 @@
 }:
 let
   port = 6768;
+  chromium = inputs.nixpkgs-orca-browser.legacyPackages.${pkgs.stdenv.hostPlatform.system}.chromium;
 
   # unfree を許すパッケージ。安定版と unstable の両方の pkgs に同じものを渡す
   # （片方だけだと、もう片方の評価が unfree で落ちる）。
@@ -136,7 +137,7 @@ in
     ];
     environment = {
       HOME = "/home/orca";
-      ORCA_BROWSER_EXECUTABLE = lib.getExe pkgs.chromium;
+      ORCA_BROWSER_EXECUTABLE = lib.getExe chromium;
       # nix-ld の場所。systemd のサービスにはログインシェルの環境変数が入らないので、ここで渡す。
       NIX_LD = "/run/current-system/sw/share/nix-ld/lib/ld.so";
       NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
