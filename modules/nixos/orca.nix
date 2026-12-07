@@ -39,6 +39,11 @@ let
       url = "https://github.com/stablyai/orca/releases/download/v${version}/orca-server-linux-x64.tar.gz";
       hash = "sha256-Cy4H8aV+FBvaMOkKW6Ry8+uYcA/WRXvFwLMyv5Dau7k=";
     };
+    # サーバー用 tar に含まれない Chromium ドライバー。Orca の pnpm-lock.yaml に合わせる。
+    agentBrowserDriver = pkgs.fetchurl {
+      url = "https://registry.npmjs.org/@agent-browser/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.43.0.tgz";
+      hash = "sha256-qgCxTugpTt/rG8AbxkGM9LflDXWwRqmrSXwQOEIHOD8=";
+    };
     dontConfigure = true;
     dontBuild = true;
     # 中のバイナリはそのまま使う（nix-ld で動かす）。
@@ -46,6 +51,8 @@ let
     installPhase = ''
       mkdir -p $out/libexec $out/bin
       cp -a . $out/libexec/orca-server
+      tar -xOf "$agentBrowserDriver" package/bin/agent-browser > "$out/libexec/orca-server/orcad/agent-browser-linux-x64"
+      chmod +x "$out/libexec/orca-server/orcad/agent-browser-linux-x64"
       ln -s $out/libexec/orca-server/bin/orca-ide $out/bin/orca
     '';
     meta = {
