@@ -129,6 +129,7 @@ in
     ];
     environment = {
       HOME = "/home/orca";
+      ORCA_BROWSER_EXECUTABLE = lib.getExe pkgs.chromium;
       # nix-ld の場所。systemd のサービスにはログインシェルの環境変数が入らないので、ここで渡す。
       NIX_LD = "/run/current-system/sw/share/nix-ld/lib/ld.so";
       NIX_LD_LIBRARY_PATH = "/run/current-system/sw/share/nix-ld/lib";
