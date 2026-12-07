@@ -25,6 +25,8 @@
     # NixOS マシンは Mac とは別の nixpkgs（NixOS のテストを通った安定版チャンネル）を使う。
     # Mac 側の `nix flake update nixpkgs` でサーバーが動かないように、ロックも別にしている。
     nixpkgs-nixos.url = "github:NixOS/nixpkgs/nixos-26.05";
+    # base の Chromium にセキュリティ更新を適用するため、ホスト全体とは別に固定する。
+    nixpkgs-orca-browser.url = "github:NixOS/nixpkgs/nixos-26.05";
     # claude-code だけ新しいものを使うための nixpkgs-unstable（modules/nixos/orca.nix）。
     # 安定版チャンネルの claude-code は数週間遅れるので、新しいモデルが使えないことがある。
     # システム全体の nixpkgs（nixpkgs-nixos）はこれでは上げない。
