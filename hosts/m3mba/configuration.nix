@@ -7,6 +7,8 @@
     ./homebrew.nix
     # Keep the Mac awake on AC power for remote access (pmset -c sleep 0)
     ./power.nix
+    # macOS Screen Sharing (VNC) for the iPad mini over Tailscale
+    ./screen-sharing.nix
     # home-manager as a nix-darwin module
     inputs.home-manager.darwinModules.home-manager
   ];
