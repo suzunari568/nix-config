@@ -56,6 +56,7 @@
       "google-drive"
       "google-japanese-ime"
       "grok-bot"
+      "jump-desktop-connect" # remote control from the iPad mini (Jump Desktop)
       "keycastr"
       "notion"
       "obs"
