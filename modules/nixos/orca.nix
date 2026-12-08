@@ -34,10 +34,10 @@ let
   # 公式リリースのサーバー用 tar。更新は version と hash を書き換える（docs/homelab.md）。
   orcaServer = pkgs.stdenvNoCC.mkDerivation rec {
     pname = "orca-server";
-    version = "1.4.286";
+    version = "1.4.295";
     src = pkgs.fetchurl {
       url = "https://github.com/stablyai/orca/releases/download/v${version}/orca-server-linux-x64.tar.gz";
-      hash = "sha256-nc1+ITuRbXNSxl+AYQVAI3zB/ZH47DgQmNs6coySSXU=";
+      hash = "sha256-Cy4H8aV+FBvaMOkKW6Ry8+uYcA/WRXvFwLMyv5Dau7k=";
     };
     dontConfigure = true;
     dontBuild = true;

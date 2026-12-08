@@ -234,7 +234,7 @@ base で Orca を画面なしで動かし続け（`orca serve`）、Mac とス�
 - journal に出る `refused stop request ... EROFS: read-only file system` は気にしなくて大丈夫です。Orca が起動時に、自分のインストール先（読み取り専用の Nix ストア）にある停止用のファイルを片付けようとして出るだけで、動作には影響しません。
 - `orca` ユーザーで使える道具：`orca`、`claude`（nixpkgs の claude-code）、`git`、`ssh`、`jq`。
 - メモリ：RAM 8GB なので、Orca と agent 全部で 5GB まで（`MemoryMax`）。超えると一番大きいプロセス（ふつうは agent）が落ち、Orca 本体は動き続けます。
-- **worker は 1 つずつ**：Orca 1.4.286 にはサーバー全体で worker の数を絞る設定がありません。base に頼むときは、同時に動かす worker を 1 つにしてください（コーディネーターへの指示に「worker は 1 つまで」と書く）。
+- **worker は 1 つずつ**：Orca 1.4.295 にはサーバー全体で worker の数を絞る設定がありません。base に頼むときは、同時に動かす worker を 1 つにしてください（コーディネーターへの指示に「worker は 1 つまで」と書く）。
 
 ### 状態を見る
 
