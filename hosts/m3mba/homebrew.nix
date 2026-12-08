@@ -64,6 +64,7 @@
       "stablyai/orca/orca"
       "postman"
       "rectangle"
+      "rustdesk" # remote control from the iPad mini over Tailscale (direct IP; alongside Jump)
       "scroll-reverser"
       "slack"
       "spotify"
