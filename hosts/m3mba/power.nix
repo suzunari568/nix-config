@@ -1,5 +1,5 @@
 # 電源につないでいるとき（AC）だけ、Mac 本体の自動スリープを止める。
-# 外出中に家に置いた Mac を iPad mini の Jump Desktop から操作できるようにするため。
+# 外出中に家に置いた Mac を iPad mini の RustDesk から操作できるようにするため。
 # バッテリーのとき（pmset -b）と画面のスリープ（displaysleep）、womp は変えない。
 #
 # nix-darwin の power.sleep.computer は使わない。中身が
