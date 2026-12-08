@@ -56,7 +56,6 @@
       "google-drive"
       "google-japanese-ime"
       "grok-bot"
-      "jump-desktop-connect" # remote control from the iPad mini (Jump Desktop)
       "keycastr"
       "notion"
       "obs"
@@ -64,7 +63,7 @@
       "stablyai/orca/orca"
       "postman"
       "rectangle"
-      "rustdesk" # remote control from the iPad mini over Tailscale (direct IP; alongside Jump)
+      "rustdesk" # remote control from the iPad mini over Tailscale (direct IP)
       "scroll-reverser"
       "slack"
       "spotify"
